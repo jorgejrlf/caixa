@@ -48,7 +48,8 @@ jobs:
           grep -n "platform :ios" ios/App/Podfile
 
       - name: Ícone e tela de abertura
-        run: npx @capacitor/assets generate --ios --iconBackgroundColor '#4fb3e8' --splashBackgroundColor '#4fb3e8' || echo "aviso: ícones não gerados"
+        run: |
+          npx @capacitor/assets generate --ios --iconBackgroundColor '#4fb3e8' --splashBackgroundColor '#4fb3e8' || echo "Aviso - ícones não gerados"
 
       - name: Sincronizar plugins
         run: npx cap sync ios
