@@ -1,0 +1,18 @@
+{
+  "appId": "br.com.jorgejrlf.caixa",
+  "appName": "Caixa",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#4fb3e8"
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "iosDatabaseLocation": "Library/CapacitorDatabase",
+      "iosIsEncryption": false
+    },
+    "LocalNotifications": {
+      "iconColor": "#4fb3e8"
+    }
+  }
+}

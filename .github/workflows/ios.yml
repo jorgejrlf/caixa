@@ -1,0 +1,118 @@
+name: App iPhone (IPA para SideStore)
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'shared/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      BOT_URL: ${{ vars.BOT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Montar o app web
+        run: npm run build:web
+
+      - name: Criar projeto iOS (CocoaPods)
+        run: |
+          npx cap add ios --packagemanager Cocoapods || npx cap add ios --packagemanager CocoaPods
+          # MLKit (leitor de código de barras) exige iOS 15.5+
+          sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '15.5'/" ios/App/Podfile
+          grep -n "platform :ios" ios/App/Podfile
+
+      - name: Ícone e tela de abertura
+        run: npx @capacitor/assets generate --ios --iconBackgroundColor '#4fb3e8' --splashBackgroundColor '#4fb3e8' || echo "aviso: ícones não gerados"
+
+      - name: Sincronizar plugins
+        run: npx cap sync ios
+
+      - name: Permissões, nome e versão
+        run: |
+          P=ios/App/App/Info.plist
+          set_key() { /usr/libexec/PlistBuddy -c "Delete :$1" "$P" 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" "$P"; }
+          set_key CFBundleDisplayName string "Caixa"
+          set_key CFBundleShortVersionString string "1.0.${BUILD_NUMBER}"
+          set_key CFBundleVersion string "${BUILD_NUMBER}"
+          set_key NSCameraUsageDescription string "Para ler o código de barras de boletos e fotografar comprovantes."
+          set_key NSPhotoLibraryUsageDescription string "Para anexar fotos de comprovantes aos lançamentos."
+          set_key NSFaceIDUsageDescription string "Para proteger seus dados financeiros com Face ID."
+          set_key UIFileSharingEnabled bool true
+          set_key LSSupportsOpeningDocumentsInPlace bool true
+          set_key ITSAppUsesNonExemptEncryption bool false
+
+      - name: Compilar (sem assinatura)
+        run: |
+          set -o pipefail
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 80
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry ../../Caixa.ipa Payload
+          ls -lh ../../Caixa.ipa
+
+      - name: Fonte para o SideStore
+        run: |
+          SIZE=$(stat -f%z Caixa.ipa)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/ios-${BUILD_NUMBER}/Caixa.ipa"
+          ICON="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/icon-512.png"
+          cat > source.json <<JSON
+          {
+            "name": "Caixa",
+            "identifier": "br.com.jorgejrlf.caixa.source",
+            "apps": [{
+              "name": "Caixa",
+              "bundleIdentifier": "br.com.jorgejrlf.caixa",
+              "developerName": "Jorge Fernandes",
+              "localizedDescription": "Contas a pagar e a receber, pessoal e empresa.",
+              "iconURL": "${ICON}",
+              "tintColor": "4fb3e8",
+              "versions": [{ "version": "1.0.${BUILD_NUMBER}", "buildVersion": "${BUILD_NUMBER}", "date": "${DATE}", "downloadURL": "${URL}", "size": ${SIZE}, "minOSVersion": "15.5" }]
+            }],
+            "news": []
+          }
+          JSON
+          cat source.json
+
+      - name: Publicar versão
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-${{ github.run_number }}
+          name: Caixa 1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            App Caixa para iPhone, sem assinatura, para instalar pelo SideStore.
+            Fonte do SideStore: https://github.com/${{ github.repository }}/releases/latest/download/source.json
+          files: |
+            app/Caixa.ipa
+            app/source.json

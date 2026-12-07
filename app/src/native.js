@@ -1,0 +1,96 @@
+// Recursos nativos do iPhone/Android via Capacitor. No navegador cai para native-web.js.
+import { Capacitor } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
+import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning';
+import { jsPDF } from 'jspdf';
+import * as web from './native-web.js';
+
+export const isNative = Capacitor.isNativePlatform();
+
+/* ---------- banco SQLite ---------- */
+const sqlite = new SQLiteConnection(CapacitorSQLite);
+let conn = null;
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS lanc (id TEXT PRIMARY KEY NOT NULL, venc TEXT, json TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS lanc_venc ON lanc(venc);
+CREATE TABLE IF NOT EXISTS cfg (k TEXT PRIMARY KEY NOT NULL, v TEXT);
+CREATE TABLE IF NOT EXISTS anexo (id TEXT PRIMARY KEY NOT NULL, b64 TEXT NOT NULL);`;
+
+const sqliteDb = {
+  async init() {
+    await sqlite.checkConnectionsConsistency().catch(() => {});
+    const exists = (await sqlite.isConnection('caixa', false)).result;
+    conn = exists ? await sqlite.retrieveConnection('caixa', false) : await sqlite.createConnection('caixa', false, 'no-encryption', 1, false);
+    await conn.open();
+    await conn.execute(SCHEMA);
+  },
+  async all() { const r = await conn.query('SELECT json FROM lanc'); return (r.values || []).map(v => JSON.parse(v.json)); },
+  async put(arr) {
+    if (!arr.length) return;
+    await conn.executeSet(arr.map(e => ({ statement: 'INSERT OR REPLACE INTO lanc (id, venc, json) VALUES (?, ?, ?)', values: [e.id, e.venc, JSON.stringify(e)] })), true);
+  },
+  async del(ids) {
+    if (!ids.length) return;
+    await conn.executeSet(ids.flatMap(id => [
+      { statement: 'DELETE FROM lanc WHERE id = ?', values: [id] },
+      { statement: 'DELETE FROM anexo WHERE id = ?', values: [id] }
+    ]), true);
+  },
+  async getCfg() { const r = await conn.query("SELECT v FROM cfg WHERE k = 'cfg'"); return r.values && r.values[0] ? JSON.parse(r.values[0].v) : {}; },
+  async setCfg(c) { await conn.run("INSERT OR REPLACE INTO cfg (k, v) VALUES ('cfg', ?)", [JSON.stringify(c)]); },
+  async getAnexo(id) { const r = await conn.query('SELECT b64 FROM anexo WHERE id = ?', [id]); return r.values && r.values[0] ? r.values[0].b64 : null; },
+  async putAnexo(id, b64) { await conn.run('INSERT OR REPLACE INTO anexo (id, b64) VALUES (?, ?)', [id, b64]); },
+  async delAnexo(id) { await conn.run('DELETE FROM anexo WHERE id = ?', [id]); },
+  async wipe() { await conn.execute('DELETE FROM lanc; DELETE FROM anexo;'); }
+};
+export const db = isNative ? sqliteDb : web.db;
+
+/* ---------- Face ID ---------- */
+export const lock = isNative ? {
+  async available() { try { const r = await BiometricAuth.checkBiometry(); return !!(r.isAvailable || r.deviceIsSecure); } catch (e) { return false; } },
+  async auth(reason) {
+    try { await BiometricAuth.authenticate({ reason, cancelTitle: 'Cancelar', allowDeviceCredential: true, iosFallbackTitle: 'Usar código' }); return true; }
+    catch (e) { return false; }
+  }
+} : web.lock;
+
+/* ---------- avisos de vencimento ---------- */
+export const notify = isNative ? {
+  async perm() {
+    let p = await LocalNotifications.checkPermissions();
+    if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
+    return p.display === 'granted';
+  },
+  async reschedule(list) {
+    const pend = await LocalNotifications.getPending();
+    if (pend.notifications.length) await LocalNotifications.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+    if (list.length) await LocalNotifications.schedule({ notifications: list.map(n => ({ id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true } })) });
+  }
+} : web.notify;
+
+/* ---------- leitor de código de barras ---------- */
+export async function scan() {
+  if (!isNative) return null;
+  const { camera } = await BarcodeScanner.requestPermissions();
+  if (camera !== 'granted' && camera !== 'limited') throw new Error('Permita o uso da câmera nos Ajustes do iPhone');
+  const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.Itf] });
+  return barcodes && barcodes[0] ? barcodes[0].rawValue : null;
+}
+
+/* ---------- arquivos: salvar e compartilhar ---------- */
+export async function shareFile(name, data, mime, isB64) {
+  if (!isNative) return web.shareFile(name, data, mime, isB64);
+  const r = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache, ...(isB64 ? {} : { encoding: Encoding.UTF8 }) });
+  try { await Share.share({ title: name, files: [r.uri] }); return true; }
+  catch (e) { return !/cancel/i.test(String(e && e.message)); }
+}
+
+export async function newPdf() { return new jsPDF({ unit: 'mm', format: 'a4' }); }
+
+export function onResume(cb) { if (isNative) App.addListener('appStateChange', s => { if (s.isActive) cb(); }); else web.onResume(cb); }
+export function onPause(cb) { if (isNative) App.addListener('appStateChange', s => { if (!s.isActive) cb(); }); else web.onPause(cb); }
