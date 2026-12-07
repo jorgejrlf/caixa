@@ -1,5 +1,6 @@
 // Implementação para navegador (testes e uso sem o app nativo): guarda tudo no localStorage.
 export const isNative = false;
+export const platform = 'web';
 const LS = 'caixa-native-v1';
 let mem = { lanc: {}, cfg: {}, anexo: {} };
 const load = () => { try { const d = JSON.parse(localStorage.getItem(LS)); if (d) mem = { lanc: {}, cfg: {}, anexo: {}, ...d }; } catch (e) {} };

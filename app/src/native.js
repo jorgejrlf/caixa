@@ -11,6 +11,7 @@ import { jsPDF } from 'jspdf';
 import * as web from './native-web.js';
 
 export const isNative = Capacitor.isNativePlatform();
+export const platform = Capacitor.getPlatform();
 
 /* ---------- banco SQLite ---------- */
 const sqlite = new SQLiteConnection(CapacitorSQLite);
@@ -77,7 +78,11 @@ export const notify = isNative ? {
 export async function scan() {
   if (!isNative) return null;
   const { camera } = await BarcodeScanner.requestPermissions();
-  if (camera !== 'granted' && camera !== 'limited') throw new Error('Permita o uso da câmera nos Ajustes do iPhone');
+  if (camera !== 'granted' && camera !== 'limited') throw new Error('Permita o uso da câmera nos ajustes do celular');
+  if (platform === 'android') {
+    const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
+    if (!available) { await BarcodeScanner.installGoogleBarcodeScannerModule(); throw new Error('Baixando o leitor de código de barras do Google. Tente de novo em alguns segundos.'); }
+  }
   const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.Itf] });
   return barcodes && barcodes[0] ? barcodes[0].rawValue : null;
 }

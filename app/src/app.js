@@ -163,7 +163,7 @@ function vInicio() {
   if (!S.items.length) return emptyState();
   const lt = L.filter(late).sort((x, y) => x.venc < y.venc ? -1 : 1), nx = L.filter(e => !e.pago && e.venc >= TODAY && e.venc <= addD(TODAY, 7)).sort((x, y) => x.venc < y.venc ? -1 : 1);
   const lb = S.cfg.lastBkp, dias = lb ? Math.round((pd(TODAY) - pd(lb)) / 864e5) : 999;
-  const lemb = S.items.length >= 5 && dias > 30 ? `<div class="empty" style="text-align:left"><h3 style="font-size:18px">${lb ? 'Seu último backup tem ' + dias + ' dias' : 'Você ainda não fez backup'}</h3><p class="note">Se o iPhone for trocado ou o app apagado, só o backup recupera os dados.</p><div class="btns"><button class="btn hot" data-act="bkp">Fazer backup agora</button></div></div>` : '';
+  const lemb = S.items.length >= 5 && dias > 30 ? `<div class="empty" style="text-align:left"><h3 style="font-size:18px">${lb ? 'Seu último backup tem ' + dias + ' dias' : 'Você ainda não fez backup'}</h3><p class="note">Se o celular for trocado ou o app apagado, só o backup recupera os dados.</p><div class="btns"><button class="btn hot" data-act="bkp">Fazer backup agora</button></div></div>` : '';
   return lemb + `<section class="card"><h2>O que pede atenção</h2><p class="note">Contas vencidas e as que vencem nos próximos 7 dias. Toque no círculo para dar baixa.</p>
   ${lt.length || nx.length ? `<ul class="lst">${[...lt, ...nx].slice(0, 10).map(row).join('')}</ul>` : '<p>Nada vencido nem vencendo esta semana.</p>'}</section>
   <div class="duo"><section class="card"><h2>Entradas × saídas</h2><p class="note">Últimos 6 meses, pelo vencimento. Número acima das barras = resultado do mês.</p>
@@ -222,17 +222,17 @@ function vRel() {
   return h;
 }
 function vAj() {
-  $('#hero').innerHTML = `<div class="lbl">Ajustes</div><div class="sub" style="margin-top:4px">Os lançamentos ficam guardados só neste aparelho, num banco de dados do próprio app${N.isNative ? ', e entram no backup do iCloud do iPhone' : ''}.</div>`;
+  $('#hero').innerHTML = `<div class="lbl">Ajustes</div><div class="sub" style="margin-top:4px">Os lançamentos ficam guardados só neste aparelho, num banco de dados do próprio app${N.platform === 'ios' ? ', e entram no backup do iCloud do iPhone' : N.platform === 'android' ? ', e entram no backup automático do Google' : ''}.</div>`;
   const ex = S.items.filter(e => e.ex).length, c = S.cfg, bu = botUrl();
   const reg = [['nenhum', 'Não calcular'], ['mei', 'MEI (valor fixo)'], ...Object.entries(ANEXOS).map(([k, v]) => [k, 'Simples · ' + v.nome])];
   return `<section class="card"><h2>Saldos iniciais</h2><p class="note">Quanto havia nas contas antes do primeiro lançamento. O saldo de hoje soma a isso tudo o que já foi pago e recebido.</p>
   <div class="two"><label class="fld"><span>Pessoal (PF)</span><input id="sPF" inputmode="decimal" value="${esc(String(c.saldoPF || 0).replace('.', ','))}"></label><label class="fld"><span>Empresa (PJ)</span><input id="sPJ" inputmode="decimal" value="${esc(String(c.saldoPJ || 0).replace('.', ','))}"></label></div>
   <div class="btns"><button class="btn" data-act="saldos">Salvar saldos</button></div></section>
 
-  <section class="card"><h2>Segurança</h2><p class="note">Pede Face ID (ou o código do iPhone) para abrir o app.</p>
-  <label class="ck"><input type="checkbox" id="cLock" ${c.lock ? 'checked' : ''} ${N.isNative ? '' : 'disabled'}><span>Bloquear com Face ID${N.isNative ? '' : ' (só no app instalado)'}</span></label></section>
+  <section class="card"><h2>Segurança</h2><p class="note">Pede Face ID, digital ou o código do celular para abrir o app.</p>
+  <label class="ck"><input type="checkbox" id="cLock" ${c.lock ? 'checked' : ''} ${N.isNative ? '' : 'disabled'}><span>Bloquear com biometria${N.isNative ? '' : ' (só no app instalado)'}</span></label></section>
 
-  <section class="card"><h2>Avisos de vencimento</h2><p class="note">Notificações no próprio iPhone, sem internet: na véspera e no dia do vencimento, e um lembrete de backup todo dia 1º.</p>
+  <section class="card"><h2>Avisos de vencimento</h2><p class="note">Notificações no próprio celular, sem internet: na véspera e no dia do vencimento, e um lembrete de backup todo dia 1º.</p>
   <label class="ck"><input type="checkbox" id="cAv" ${c.avisos ? 'checked' : ''}><span>Avisar contas a pagar e a receber</span></label>
   <div class="two"><label class="fld"><span>Horário</span><select id="cAvH">${[7, 8, 9, 10, 12, 14, 18, 20].map(h => `<option value="${h}" ${+c.avisoHora === h ? 'selected' : ''}>${h}h</option>`).join('')}</select></label>
   <label class="fld"><span>Antecedência</span><select id="cAvD">${[[0, 'Só no dia'], [1, '1 dia antes'], [2, '2 dias antes'], [3, '3 dias antes']].map(([v, t]) => `<option value="${v}" ${+c.avisoDias === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div></section>
@@ -582,10 +582,10 @@ document.addEventListener('change', async e => {
   else if (e.target.dataset.ir !== undefined) { S.imp.rows[+e.target.dataset.ir].on = e.target.checked; renderImp(); }
   else if (id === 'ffoto' && e.target.files[0]) { try { S.anexo = await reduzFoto(e.target.files[0]); renderAnexo(); } catch (er) { toast('Não foi possível ler a imagem'); } e.target.value = ''; }
   else if (id === 'cLock') {
-    if (e.target.checked) { if (!(await N.lock.available())) { toast('Ative o Face ID ou um código no iPhone primeiro'); e.target.checked = false; return; } if (!(await N.lock.auth('Confirmar o bloqueio com Face ID'))) { e.target.checked = false; return; } }
+    if (e.target.checked) { if (!(await N.lock.available())) { toast('Ative a biometria ou um código de bloqueio no celular primeiro'); e.target.checked = false; return; } if (!(await N.lock.auth('Confirmar o bloqueio com Face ID'))) { e.target.checked = false; return; } }
     S.cfg.lock = e.target.checked; await saveCfg(); toast(S.cfg.lock ? 'Bloqueio ativado' : 'Bloqueio desativado');
   }
-  else if (id === 'cAv') { if (e.target.checked && N.isNative && !(await N.notify.perm())) { toast('Permita as notificações nos Ajustes do iPhone'); e.target.checked = false; } S.cfg.avisos = e.target.checked; await saveCfg(); sched(); }
+  else if (id === 'cAv') { if (e.target.checked && N.isNative && !(await N.notify.perm())) { toast('Permita as notificações nos ajustes do celular'); e.target.checked = false; } S.cfg.avisos = e.target.checked; await saveCfg(); sched(); }
   else if (id === 'cAvH' || id === 'cAvD') { S.cfg.avisoHora = +$('#cAvH').value; S.cfg.avisoDias = +$('#cAvD').value; await saveCfg(); sched(); }
   else if (id === 'cReg') { S.cfg.regime = e.target.value; await saveCfg(); }
 });

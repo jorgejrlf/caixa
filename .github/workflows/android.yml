@@ -1,0 +1,101 @@
+name: App Android (APK)
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'shared/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      BOT_URL: ${{ vars.BOT_URL }}
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Conferir chave de assinatura
+        working-directory: .
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "Falta a chave de assinatura: crie os segredos ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD (arquivo Chave-Android-Caixa.txt) e rode de novo." | tee -a $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Montar o app web
+        run: npm run build:web
+
+      - name: Criar projeto Android
+        run: |
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          for p in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM CAMERA USE_BIOMETRIC; do
+            grep -q "android.permission.$p" $M || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$p\" />\n</manifest>#" $M
+          done
+          sed -i -E "s/versionCode [0-9]+/versionCode ${BUILD_NUMBER}/; s/versionName \"[^\"]+\"/versionName \"1.0.${BUILD_NUMBER}\"/" android/app/build.gradle
+          grep -nE "versionCode|versionName" android/app/build.gradle
+
+      - name: Ícone e tela de abertura
+        run: |
+          npx @capacitor/assets generate --android --iconBackgroundColor '#4fb3e8' --splashBackgroundColor '#4fb3e8' || echo "Aviso - ícones não gerados"
+
+      - name: Sincronizar plugins
+        run: npx cap sync android
+
+      - name: Compilar
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ -n "$KS_B64" ]; then ./gradlew assembleRelease --no-daemon -q; else ./gradlew assembleDebug --no-daemon -q; fi
+
+      - name: Assinar
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > ks.jks
+            "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+            "$BT/apksigner" sign --ks ks.jks --ks-key-alias caixa --ks-pass env:KS_PASS --key-pass env:KS_PASS --out Caixa.apk aligned.apk
+            rm -f ks.jks aligned.apk
+            "$BT/apksigner" verify Caixa.apk && echo "APK assinado com a chave do projeto" >> $GITHUB_STEP_SUMMARY
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk Caixa.apk
+            echo "⚠️ APK de teste: sem a chave do projeto (segredos ANDROID_KEYSTORE_*). Versões futuras assinadas com a chave não vão atualizar este por cima." >> $GITHUB_STEP_SUMMARY
+          fi
+          ls -lh Caixa.apk
+
+      - name: Publicar versão
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: Caixa Android 1.0.${{ github.run_number }}
+          make_latest: false
+          body: |
+            App Caixa para Android. Baixe o Caixa.apk no celular e toque para instalar
+            (permita "instalar apps desconhecidos" para o navegador ou o app de arquivos).
+          files: app/Caixa.apk
