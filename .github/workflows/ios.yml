@@ -42,9 +42,12 @@ jobs:
 
       - name: Criar projeto iOS (CocoaPods)
         run: |
-          npx cap add ios --packagemanager Cocoapods || npx cap add ios --packagemanager CocoaPods
+          # o pod install deste passo falha por causa da versão mínima do iOS; corrigimos abaixo e o "cap sync" roda de novo
+          npx cap add ios --packagemanager Cocoapods || true
+          test -f ios/App/Podfile || { echo "Projeto iOS não foi criado"; exit 1; }
           # MLKit (leitor de código de barras) exige iOS 15.5+
           sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '15.5'/" ios/App/Podfile
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' ios/App/App.xcodeproj/project.pbxproj
           grep -n "platform :ios" ios/App/Podfile
 
       - name: Ícone e tela de abertura
