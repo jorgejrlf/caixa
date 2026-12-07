@@ -63,7 +63,7 @@ Dicas:
    - `CLOUDFLARE_API_TOKEN` – token da Cloudflare
    - `CLOUDFLARE_ACCOUNT_ID` – Account ID
 4. Em *Actions › Robô do Telegram (Cloudflare) › Run workflow*. No resumo da execução aparece o **endereço do robô** (`https://caixa-bot.SEU-USUARIO.workers.dev`).
-5. (Opcional) Em *Settings › Secrets and variables › Actions › Variables*, crie `BOT_URL` com esse endereço e rode *App iPhone* de novo: o app já vem com o endereço preenchido.
+5. O endereço do robô deste projeto (`https://caixa-bot.jorgejrlf.workers.dev`) já vem preenchido no app.
 6. **No app:** Ajustes › Lançar pelo Telegram › cole o endereço › **Conectar Telegram**. Aparece um código; mande `/conectar 123456` para o robô e toque em **Verificar conexão**.
 
 Também aceita **áudio**: grave “paguei cento e oitenta de combustível da empresa”. O robô transcreve com o Whisper da Cloudflare (grátis até cerca de 3 horas de áudio por dia), mostra o que entendeu e lança.
