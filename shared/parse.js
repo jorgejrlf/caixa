@@ -66,6 +66,39 @@ const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y,
 const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
 const validDate = (y, m, d) => { const x = new Date(y, m - 1, d); return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d; };
 
+
+// ---- números por extenso (áudio transcrito): "cento e oitenta reais e cinquenta centavos" → "180,50"
+const UNI = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100, duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300, quatrocentos: 400, quatrocentas: 400, quinhentos: 500, quinhentas: 500, seiscentos: 600, seiscentas: 600, setecentos: 700, setecentas: 700, oitocentos: 800, oitocentas: 800, novecentos: 900, novecentas: 900 };
+const NW = Object.keys(UNI).join('|');
+const SEQ = new RegExp(`\\b((?:${NW}|mil|milhao|milhoes)(?:\\s+(?:e\\s+)?(?:${NW}|mil|milhao|milhoes))*)\\b`, 'g');
+function palavrasParaNumero(seq) {
+  let total = 0, grupo = 0;
+  for (const w of seq.split(/\s+/)) {
+    if (w === 'e') continue;
+    if (w === 'mil') { total += (grupo || 1) * 1000; grupo = 0; }
+    else if (w === 'milhao' || w === 'milhoes') { total += (grupo || 1) * 1e6; grupo = 0; }
+    else grupo += UNI[w] || 0;
+  }
+  return total + grupo;
+}
+// remove do texto original as palavras de número por extenso (para a descrição)
+export function semExtenso(raw) {
+  const tk = raw.split(/(\s+)/), isNum = w => { const n = norm(w).replace(/[.,!?]$/, ''); return n in UNI && n !== 'um' && n !== 'uma' || /^(mil|milhao|milhoes|centavos?)$/.test(n); };
+  const keep = tk.map(() => true);
+  for (let i = 0; i < tk.length; i += 2) if (isNum(tk[i])) keep[i] = false;
+  for (let i = 0; i < tk.length; i += 2) if (norm(tk[i]) === 'e' && !keep[i - 2] && keep[i + 2] === false) keep[i] = false;
+  for (let i = 0; i < tk.length; i += 2) if (norm(tk[i]) === 'e' && !keep[i - 2] && /^(reais|real)$/.test(norm(tk[i + 2] || ''))) keep[i] = false;
+  return tk.filter((_, i) => keep[i] || (i % 2 === 1)).join('').replace(/\s+/g, ' ');
+}
+export function extensoParaDigitos(t) {
+  // t já normalizado (minúsculas, sem acento)
+  t = t.replace(SEQ, m => /^(um|uma|mil|milhao|milhoes)$/.test(m) ? m : String(palavrasParaNumero(m)));
+  t = t.replace(/\b(\d+)\s*(?:reais|real)\s+e\s+(\d{1,2})\s*centavos?\b/g, (_, r, c) => `${r},${c.padStart(2, '0')} reais`);
+  t = t.replace(/\b(\d{1,2})\s*centavos?\b/g, (_, c) => `0,${c.padStart(2, '0')} reais`);
+  t = t.replace(/\b(\d+)\s+e\s+(\d{1,2})\s+(reais|real)\b/g, (_, r, c) => `${r},${c.padStart(2, '0')} reais`);
+  return t;
+}
+
 export function parseNumBR(s) {
   s = String(s).trim();
   if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
@@ -79,7 +112,7 @@ const RECEITA = /\b(recebi|receber|recebido|recebimento|entrou|entrada|vendi|ven
 
 export function parse(text, { hoje, padrao = 'PF' } = {}) {
   const raw = String(text || '').trim();
-  let t = norm(raw);
+  let t = extensoParaDigitos(norm(raw));
   const [hy, hm] = hoje.split('-').map(Number);
 
   // ---- data
@@ -142,18 +175,20 @@ export function parse(text, { hoje, padrao = 'PF' } = {}) {
   const cat = guessCat(t, conta, tipo);
 
   // ---- descrição: texto original sem valor, data e palavras de comando
-  let desc = raw
+  let desc = semExtenso(raw)
     .replace(/r\$\s*/gi, ' ')
     .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ')
     .replace(/\bdia\s+\d{1,2}\b/gi, ' ')
     .replace(/\d{1,3}(\.\d{3})+(,\d{1,2})?|\d+([.,]\d{1,2})?/g, ' ')
     .replace(/\b(mil|k|reais|real|contos?|pila)\b/gi, ' ')
-    .replace(/\b(paguei|pagar|pago|paga|gastei|comprei|recebi|receber|recebido|entrou|vendi|faturei|ganhei|transferi|caiu|quitei|vence|hoje|ontem|anteontem|amanhã|amanha|no pix|via pix|pix|no cartão|no cartao|em dinheiro|da empresa|na empresa|pela empresa|empresa|pessoal|pj|pf)\b/gi, ' ')
+    .replace(/\b(paguei|pagar|pago|paga|gastei|comprei|recebi|receber|recebido|entrou|vendi|faturei|ganhei|transferi|caiu|quitei|vence|vencimento|hoje|ontem|anteontem|amanhã|amanha|no pix|via pix|pix|no cartão|no cartao|em dinheiro|da empresa|na empresa|pela empresa|empresa|pessoal|pj|pf)\b/gi, ' ')
+    .replace(/[.!?]+$/, ' ')
+    .replace(/\b(e)\s+(?=(de|do|da|no|na)\b)/gi, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/^(de|do|da|dos|das|no|na|o|a|um|uma|com|em|pra|para|referente)\s+/i, '')
+    .replace(/^(de|do|da|dos|das|no|na|o|a|um|uma|com|em|pra|para|referente|e)\s+/i, '')
     .replace(/\s+(de|do|da|no|na|em|com|e)$/i, '')
     .trim();
-  desc = desc.replace(/^(de|do|da|dos|das|no|na|o|a|com|em|pra|para)\s+/i, '').trim();
+  for (let i = 0; i < 4; i++) desc = desc.replace(/^(de|do|da|dos|das|no|na|o|a|com|em|pra|para|e|dia)\s+/i, '').replace(/\s+(de|do|da|dos|das|no|na|em|com|e|dia|o|a|pra|para)$/i, '').trim();
   if (desc.length < 2) desc = cat;
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
   if (desc.length > 60) desc = desc.slice(0, 60);

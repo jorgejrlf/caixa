@@ -57,7 +57,7 @@ Dicas:
 1. **Criar o robô:** no Telegram, fale com **@BotFather** › `/newbot` › escolha nome e usuário (ex.: `caixa_da_empresa_bot`). Guarde o **token**.
 2. **Cloudflare (grátis):** crie a conta em <https://dash.cloudflare.com/sign-up>.
    - Copie o **Account ID** (aparece em *Workers & Pages* › lado direito).
-   - *My Profile › API Tokens › Create Token* › modelo **Edit Cloudflare Workers** › crie e copie o token.
+   - *My Profile › API Tokens › Create Token* › modelo **Edit Cloudflare Workers**. Antes de criar, em *Permissions* clique em **+ Add more** e inclua **Account › Workers AI › Edit** (é o reconhecimento de voz). Crie e copie o token.
 3. **GitHub:** no repositório, *Settings › Secrets and variables › Actions › New repository secret*, crie:
    - `TELEGRAM_TOKEN` – token do BotFather
    - `CLOUDFLARE_API_TOKEN` – token da Cloudflare
@@ -66,11 +66,20 @@ Dicas:
 5. (Opcional) Em *Settings › Secrets and variables › Actions › Variables*, crie `BOT_URL` com esse endereço e rode *App iPhone* de novo: o app já vem com o endereço preenchido.
 6. **No app:** Ajustes › Lançar pelo Telegram › cole o endereço › **Conectar Telegram**. Aparece um código; mande `/conectar 123456` para o robô e toque em **Verificar conexão**.
 
+Também aceita **áudio**: grave “paguei cento e oitenta de combustível da empresa”. O robô transcreve com o Whisper da Cloudflare (grátis até cerca de 3 horas de áudio por dia), mostra o que entendeu e lança.
+
 Exemplos de mensagens: `paguei 150 de luz da empresa`, `mercado 245,90`, `recebi 2.300 do cliente João dia 10`, `boleto fornecedor 3.450 vence 15/12`. Responda `desfazer` para apagar o último. `/padrao pj` faz a empresa ser a conta padrão.
 
 Custos: plano gratuito da Cloudflare (100 mil requisições/dia) e Telegram grátis.
 
-## 5. Primeiro uso no app
+## 5. Android
+
+1. No GitHub: *Settings › Secrets and variables › Actions*, crie `ANDROID_KEYSTORE_PASSWORD` e `ANDROID_KEYSTORE_B64` com os valores do arquivo `Chave-Android-Caixa.txt` (guarde esse arquivo: sem ele as atualizações não instalam por cima).
+2. *Actions › App Android (APK) › Run workflow* (ou qualquer alteração em `app/` dispara sozinho).
+3. No celular Android, abra <https://github.com/jorgejrlf/caixa/releases>, baixe o `Caixa.apk` da versão “Caixa Android” mais recente e toque para instalar. Permita “instalar apps desconhecidos” quando o Android pedir.
+4. Para atualizar, baixe e instale o APK novo por cima: os dados continuam.
+
+## 6. Primeiro uso no app
 
 1. **Ajustes › Saldos iniciais:** saldo atual da conta pessoal e da empresa.
 2. **Ajustes › Impostos da empresa:** Simples Nacional (anexo) ou MEI, para estimar o DAS.

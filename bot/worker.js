@@ -28,7 +28,7 @@ async function send(env, chat, text) {
   });
 }
 
-const AJUDA = `Mande o lançamento em uma frase, por exemplo:
+const AJUDA = `Mande o lançamento em uma frase, por texto ou áudio 🎙️, por exemplo:
 
 • <i>paguei 150 de luz da empresa</i>
 • <i>mercado 245,90 no cartão</i>
@@ -48,11 +48,38 @@ desfazer – apaga o último lançamento
 
 Os lançamentos aparecem no app Caixa quando ele for aberto.`;
 
+const toB64 = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+
+// Baixa o áudio do Telegram e transcreve com o Whisper da Cloudflare (Workers AI).
+async function transcrever(env, fileId) {
+  const f = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`).then(r => r.json());
+  if (!f.ok) throw new Error('getFile');
+  const buf = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_TOKEN}/${f.result.file_path}`).then(r => r.arrayBuffer());
+  try {
+    const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: toB64(buf), language: 'pt', initial_prompt: 'Lançamento financeiro em reais: paguei, recebi, boleto, empresa, pessoal.' });
+    if (r && r.text && r.text.trim()) return r.text.trim();
+  } catch (e) { console.log('turbo falhou', e && e.message); }
+  const r2 = await env.AI.run('@cf/openai/whisper', { audio: [...new Uint8Array(buf)] });
+  return (r2 && r2.text || '').trim();
+}
+
 async function telegram(update, env) {
   const msg = update.message || update.edited_message;
-  if (!msg || !msg.text) return;
-  const chat = msg.chat.id, text = msg.text.trim();
+  if (!msg) return;
+  const chat = msg.chat.id;
+  const audio = msg.voice || msg.audio || (msg.document && /^audio\//.test(msg.document.mime_type || '') ? msg.document : null);
+  if (!msg.text && !audio) return;
+  let text = (msg.text || '').trim();
   const st = await env.KV.get('chat:' + chat, 'json');
+  let ouvi = '';
+  if (audio) {
+    if (!st) return send(env, chat, 'Conecte o app primeiro: Ajustes › Lançar pelo Telegram › Conectar, e me envie /conectar e o código.');
+    if (!env.AI) return send(env, chat, 'O reconhecimento de voz não está ativado neste robô.');
+    if ((audio.duration || 0) > 90 || (audio.file_size || 0) > 5e6) return send(env, chat, 'Áudio muito longo. Mande até 1 minuto e meio, com um lançamento por vez.');
+    try { text = await transcrever(env, audio.file_id); } catch (e) { console.log('voz', e && e.stack); return send(env, chat, 'Não consegui ouvir o áudio agora 😕 Tente de novo ou mande por texto.'); }
+    if (!text) return send(env, chat, 'Não entendi o áudio. Tente falar mais perto do microfone ou mande por texto.');
+    ouvi = `🎙️ <i>“${esc(text)}”</i>\n\n`;
+  }
   const cmd = text.toLowerCase();
 
   const m = cmd.match(/^\/(?:start|conectar)(?:@\w+)?\s+(\d{6})$/);
@@ -85,12 +112,12 @@ async function telegram(update, env) {
   if (text.startsWith('/')) return send(env, chat, 'Comando desconhecido. Envie /ajuda.');
 
   const e = parse(text, { hoje: hoje(), padrao: st.padrao || 'PF' });
-  if (!e.valor) return send(env, chat, 'Não achei o valor 🤔 Tente assim: <i>paguei 150 de luz da empresa</i>');
+  if (!e.valor) return send(env, chat, ouvi + 'Não achei o valor 🤔 Tente assim: <i>paguei 150 de luz da empresa</i>');
   e.id = 'tg' + uid();
   await env.KV.put(`q:${st.h}:${e.id}`, JSON.stringify({ op: 'add', e }), { expirationTtl: 60 * 86400 });
   st.last = e.id; await env.KV.put('chat:' + chat, JSON.stringify(st));
   const status = e.pago ? (e.tipo === 'R' ? 'recebido em ' : 'pago em ') + dm(e.venc) : 'vence ' + dm(e.venc);
-  return send(env, chat,
+  return send(env, chat, ouvi +
     `✅ <b>${e.tipo === 'R' ? 'A receber' : 'A pagar'}</b> · ${e.conta === 'PJ' ? 'Empresa' : 'Pessoal'}\n` +
     `${esc(e.desc)} — <b>${money(e.valor)}</b>\n${esc(e.cat)} · ${status}${e.forma ? ' · ' + esc(e.forma) : ''}\n\n<i>Errado? Responda “desfazer”.</i>`);
 }
