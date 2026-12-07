@@ -34,6 +34,22 @@ jobs:
         with:
           node-version: 22
 
+      - name: Subdomínio workers.dev
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain"
+          H="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+          SUB=$(curl -s -H "$H" "$API" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write((JSON.parse(s).result||{}).subdomain||"")}catch(e){}})')
+          if [ -z "$SUB" ]; then
+            for N in "${GITHUB_REPOSITORY_OWNER,,}" "${GITHUB_REPOSITORY_OWNER,,}-caixa" "caixa-${GITHUB_REPOSITORY_OWNER,,}-$RANDOM"; do
+              R=$(curl -s -X PUT -H "$H" -H 'Content-Type: application/json' -d "{\"subdomain\":\"$N\"}" "$API")
+              echo "$R" | grep -q '"success":true' && { SUB=$N; break; }
+              echo "$R"
+            done
+          fi
+          [ -n "$SUB" ] || { echo "Não consegui criar o subdomínio workers.dev"; exit 1; }
+          echo "Subdomínio: $SUB.workers.dev"
+
       - name: Banco KV
         if: steps.chk.outputs.ok == 'true'
         run: |
