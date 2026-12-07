@@ -8,7 +8,7 @@ export const CATS = {
   },
   PJ: {
     R: ['Vendas', 'Serviços', 'Outras receitas'],
-    P: ['Fornecedores / mercadorias', 'Impostos (DAS)', 'Folha e encargos', 'Pró-labore', 'Aluguel', 'Água, luz e internet', 'Contabilidade', 'Taxas e tarifas', 'Marketing', 'Manutenção', 'Outras despesas']
+    P: ['Fornecedores / mercadorias', 'Impostos (DAS)', 'Folha e encargos', 'Pró-labore', 'Aluguel', 'Água, luz e internet', 'Contabilidade', 'Taxas e tarifas', 'Marketing', 'Manutenção', 'Veículos e combustível', 'Outras despesas']
   }
 };
 
@@ -43,6 +43,7 @@ const REGRAS = {
     [/\b(contador|contabilidade|contabil)\b/, 'Contabilidade'],
     [/\b(taxa|taxas|tarifa|tarifas|maquininha|cielo|stone|pagseguro|getnet)\b/, 'Taxas e tarifas'],
     [/\b(anuncio|marketing|instagram|panfleto|propaganda|google ads)\b/, 'Marketing'],
+    [/\b(gasolina|combustivel|etanol|alcool|diesel|posto|uber|99|frete|motoboy|estacionamento|pedagio|ipva|oficina|pneu|carro|moto|veiculo|caminhao)\b/, 'Veículos e combustível'],
     [/\b(conserto|manutencao|reparo|reforma)\b/, 'Manutenção'],
     [/\b(imposto|impostos|iss|icms)\b/, 'Impostos (DAS)']
   ],
