@@ -107,4 +107,9 @@ export function onPause(cb) { if (isNative) App.addListener('appStateChange', s 
 
 // Botão "voltar" do Android: o app decide o que fazer (fechar janela, voltar de aba ou sair).
 export function onBack(cb) { if (platform === 'android') App.addListener('backButton', cb); }
-export function exitApp() { if (isNative) App.exitApp(); }
+export function exitApp() {
+  if (!isNative) return;
+  App.exitApp().catch(() => {});
+  // se o sistema não fechar (alguns Android), manda o app para segundo plano
+  if (platform === 'android') setTimeout(() => App.minimizeApp().catch(() => {}), 400);
+}

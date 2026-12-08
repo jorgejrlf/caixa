@@ -599,8 +599,9 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.tar
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#sheet').hidden) closeForm(); $('#sver').hidden = true; } });
 
 /* ---------- botão voltar (Android) ---------- */
-function voltar() {
-  if (S.locked) { N.exitApp(); return; }
+let ultimoVoltar = 0;
+function voltar(podeSair = true) {
+  if (S.locked) { if (podeSair) N.exitApp(); return; }
   if (!$('#sver').hidden) { $('#sver').hidden = true; return; }
   if (!$('#simp').hidden) { S.imp = null; $('#simp').hidden = true; return; }
   if (!$('#sheet').hidden) { if (!$('#wcod').hidden) { $('#wcod').hidden = true; return; } closeForm(); return; }
@@ -608,9 +609,17 @@ function voltar() {
   if (S.tab === 'lanc' && (S.q || S.st !== 'todos')) { S.q = ''; S.st = 'todos'; render(); return; }
   if (S.tab !== 'inicio') { S.tab = 'inicio'; render(); scrollTo(0, 0); return; }
   if (S.mes !== mk(TODAY)) { S.mes = mk(TODAY); render(); return; }
-  N.exitApp();
+  if (!podeSair) return;
+  if (Date.now() - ultimoVoltar < 2500) { N.exitApp(); return; }
+  ultimoVoltar = Date.now(); toast('Toque em voltar de novo para sair');
 }
-N.onBack(voltar);
+N.onBack(() => voltar(true));
+// iPhone não tem botão voltar: deslizar o dedo da borda esquerda para a direita faz o mesmo (sem sair do app)
+{
+  let sx = null, sy = 0;
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX < 28 ? t.clientX : null; sy = t.clientY; }, { passive: true });
+  document.addEventListener('touchend', e => { if (sx === null) return; const t = e.changedTouches[0]; if (t.clientX - sx > 80 && Math.abs(t.clientY - sy) < 70) voltar(false); sx = null; }, { passive: true });
+}
 window.__voltar = voltar;
 
 /* ---------- início ---------- */
