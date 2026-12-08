@@ -592,6 +592,21 @@ document.addEventListener('change', async e => {
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#sheet').hidden) closeForm(); $('#sver').hidden = true; } });
 
+/* ---------- botão voltar (Android) ---------- */
+function voltar() {
+  if (S.locked) { N.exitApp(); return; }
+  if (!$('#sver').hidden) { $('#sver').hidden = true; return; }
+  if (!$('#simp').hidden) { S.imp = null; $('#simp').hidden = true; return; }
+  if (!$('#sheet').hidden) { if (!$('#wcod').hidden) { $('#wcod').hidden = true; return; } closeForm(); return; }
+  if (S.wipeArm || S.tgCode) { S.wipeArm = false; S.tgCode = ''; render(); return; }
+  if (S.tab === 'lanc' && (S.q || S.st !== 'todos')) { S.q = ''; S.st = 'todos'; render(); return; }
+  if (S.tab !== 'inicio') { S.tab = 'inicio'; render(); scrollTo(0, 0); return; }
+  if (S.mes !== mk(TODAY)) { S.mes = mk(TODAY); render(); return; }
+  N.exitApp();
+}
+N.onBack(voltar);
+window.__voltar = voltar;
+
 /* ---------- início ---------- */
 N.onPause(() => { S.pausedAt = Date.now(); });
 N.onResume(() => {

@@ -32,3 +32,5 @@ export async function shareFile(name, data, mime, isB64) {
 export async function newPdf() { return window.jspdf ? new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }) : null; }
 export function onResume(cb) { document.addEventListener('visibilitychange', () => { if (!document.hidden) cb(); }); }
 export function onPause(cb) { document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); }); }
+export function onBack() {}
+export function exitApp() {}

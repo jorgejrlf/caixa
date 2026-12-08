@@ -99,3 +99,7 @@ export async function newPdf() { return new jsPDF({ unit: 'mm', format: 'a4' });
 
 export function onResume(cb) { if (isNative) App.addListener('appStateChange', s => { if (s.isActive) cb(); }); else web.onResume(cb); }
 export function onPause(cb) { if (isNative) App.addListener('appStateChange', s => { if (!s.isActive) cb(); }); else web.onPause(cb); }
+
+// Botão "voltar" do Android: o app decide o que fazer (fechar janela, voltar de aba ou sair).
+export function onBack(cb) { if (platform === 'android') App.addListener('backButton', cb); }
+export function exitApp() { if (isNative) App.exitApp(); }
