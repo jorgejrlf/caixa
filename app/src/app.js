@@ -510,10 +510,16 @@ function sample() {
 }
 
 /* ---------- bloqueio ---------- */
+let authing = false;
 async function unlock() {
-  if (await N.lock.auth('Desbloquear o Caixa')) { S.locked = false; $('#lock').hidden = true; syncTg(); }
+  if (authing) return;                       // evita abrir dois pedidos de digital ao mesmo tempo
+  authing = true; S.authing = true;
+  const r = await N.lock.auth('Desbloquear o Caixa');
+  authing = false; setTimeout(() => { S.authing = false; }, 2000);   // a janela da biometria pausa/retoma o app
+  if (r === true) { S.locked = false; S.pausedAt = 0; $('#lock').hidden = true; syncTg(); }
+  else if (r && r.erro) toast('Biometria: ' + r.erro);
 }
-function lockNow() { if (S.cfg.lock && N.isNative) { S.locked = true; $('#lock').hidden = false; unlock(); } }
+function lockNow() { if (S.cfg.lock && N.isNative && !S.locked) { S.locked = true; $('#lock').hidden = false; unlock(); } }
 
 /* ---------- ações ---------- */
 document.addEventListener('click', async ev => {
@@ -582,7 +588,7 @@ document.addEventListener('change', async e => {
   else if (e.target.dataset.ir !== undefined) { S.imp.rows[+e.target.dataset.ir].on = e.target.checked; renderImp(); }
   else if (id === 'ffoto' && e.target.files[0]) { try { S.anexo = await reduzFoto(e.target.files[0]); renderAnexo(); } catch (er) { toast('Não foi possível ler a imagem'); } e.target.value = ''; }
   else if (id === 'cLock') {
-    if (e.target.checked) { if (!(await N.lock.available())) { toast('Ative a biometria ou um código de bloqueio no celular primeiro'); e.target.checked = false; return; } if (!(await N.lock.auth('Confirmar o bloqueio com Face ID'))) { e.target.checked = false; return; } }
+    if (e.target.checked) { if (!(await N.lock.available())) { toast('Ative a biometria ou um código de bloqueio no celular primeiro'); e.target.checked = false; return; } S.authing = true; const ok = await N.lock.auth('Confirmar o bloqueio'); setTimeout(() => { S.authing = false; }, 2000); if (ok !== true) { if (ok && ok.erro) toast('Biometria: ' + ok.erro); e.target.checked = false; return; } }
     S.cfg.lock = e.target.checked; await saveCfg(); toast(S.cfg.lock ? 'Bloqueio ativado' : 'Bloqueio desativado');
   }
   else if (id === 'cAv') { if (e.target.checked && N.isNative && !(await N.notify.perm())) { toast('Permita as notificações nos ajustes do celular'); e.target.checked = false; } S.cfg.avisos = e.target.checked; await saveCfg(); sched(); }
@@ -608,11 +614,14 @@ N.onBack(voltar);
 window.__voltar = voltar;
 
 /* ---------- início ---------- */
-N.onPause(() => { S.pausedAt = Date.now(); });
+N.onPause(() => { if (!S.authing && !S.locked) S.pausedAt = Date.now(); });
 N.onResume(() => {
+  if (S.authing) return;                     // volta da janela de biometria: não é uma reabertura do app
   TODAY = ymd(new Date());
-  if (S.cfg.lock && S.pausedAt && Date.now() - S.pausedAt > 60000) lockNow();
-  else syncTg();
+  const longe = S.pausedAt && Date.now() - S.pausedAt > 60000;
+  S.pausedAt = 0;
+  if (S.cfg.lock && longe) lockNow();
+  else if (!S.locked) syncTg();
   render();
 });
 (async () => {
