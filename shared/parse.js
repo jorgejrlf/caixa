@@ -16,8 +16,8 @@ export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(
 
 const REGRAS = {
   'PF:P': [
-    [/\b(fatura|cartao)\b/, 'Cartão de crédito'],
-    [/\b(mercado|supermercado|padaria|ifood|restaurante|lanche|almoco|jantar|comida|acougue|feira|hortifruti|delivery|pizza)\b/, 'Alimentação'],
+    [/\bfatura\b/, 'Cartão de crédito'],
+    [/\b(mercado|supermercado|padaria|ifood|restaurante|lanche|almoco|jantar|comida|acougue|feira|hortifruti|sacolao|verdurao|quitanda|mercearia|lanchonete|cafeteria|cafe|marmita|hamburguer|sushi|delivery|pizza|bebidas?|cerveja)\b/, 'Alimentação'],
     [/\b(aluguel|condominio|luz|energia|cemig|agua|copasa|gas|internet|iptu|telefone|celular)\b/, 'Moradia'],
     [/\b(uber|99|gasolina|combustivel|onibus|metro|estacionamento|pedagio|carro|ipva|oficina|posto)\b/, 'Transporte'],
     [/\b(farmacia|remedio|medico|consulta|plano de saude|dentista|exame|hospital|academia)\b/, 'Saúde'],
@@ -110,6 +110,36 @@ const PASSADO = /\b(paguei|pago|paga|gastei|comprei|recebi|recebido|entrou|vendi
 const FUTURO = /\b(pagar|vence|vencimento|vai vencer|receber|a receber|boleto|conta de|devo|parcela)\b/;
 const RECEITA = /\b(recebi|receber|recebido|recebimento|entrou|entrada|vendi|venda|vendas|faturei|ganhei|salario|caiu|deposito)\b/;
 
+// ---- título do lançamento: o que foi comprado/recebido, sem valor, data, conta e palavras de comando
+const FIM = '(?=$|[\\s,;:.!?)])';
+const W = (alts) => new RegExp('(^|[\\s,;:.!?(])(?:' + alts + ')' + FIM, 'gi');
+const CONTA_RE = W('(?:d[aoe]s?|n[ao]s?|pel[ao]|para|pra|como|conta)?\\s*(?:pessoa\\s+f[ií]sica|pessoa\\s+jur[ií]dica|f[ií]sica|jur[ií]dica|empresa|pessoal|particular|cnpj|cpf|pj|pf)');
+const VERBO_RE = W('paguei|pagar|pago|paga|gastei|gasto|comprei|compra de|recebi|receber|recebido|entrou|vendi|faturei|ganhei|transferi|caiu|quitei|vence|vencimento|venceu|hoje|ontem|anteontem|amanhã|amanha|lançar|lança|lancar|lanca|registrar|anota|anotar|valor|no pix|via pix|pelo pix|pix|no cartão|no cartao|no crédito|no credito|no débito|no debito|em dinheiro|no dinheiro|no boleto');
+const LIGA = '(?:de|do|da|dos|das|no|na|nos|nas|o|a|os|as|um|uma|com|em|pra|para|pro|referente|ref|e|dia|que|foi|com o|com a)';
+export function titulo(raw, cat) {
+  let d = semExtenso(String(raw || ''));
+  d = d.replace(/r\$\s*/gi, ' ')
+    .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ')
+    .replace(/\bdia\s+\d{1,2}\b/gi, ' ')
+    .replace(/\d{1,3}(\.\d{3})+(,\d{1,2})?|\d+([.,]\d{1,2})?/g, ' ')
+    .replace(W('mil|k|reais|real|contos?|pila|centavos?'), ' ')
+    .replace(CONTA_RE, ' ')
+    .replace(VERBO_RE, ' ')
+    .replace(/[,;:.!?()"“”'´`]+/g, ' ')
+    .replace(/\s[-–—]+\s/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const edge = new RegExp('^' + LIGA + '\\s+|\\s+' + LIGA + '$', 'i');
+  for (let i = 0; i < 6 && edge.test(d); i++) d = d.replace(edge, '').trim();
+  if (new RegExp('^' + LIGA + '$', 'i').test(d)) d = '';
+  d = d.replace(/\b(\w+)\s+\1\b/gi, '$1');                       // palavra repetida
+  if (d.length < 2) d = cat;
+  // voz costuma vir "Tudo Com Maiúscula": deixa só a primeira letra maiúscula
+  const ws = d.split(' ');
+  if (ws.length > 1 && ws.every(w => /^[A-ZÀ-Ú]/.test(w))) d = d.toLowerCase();
+  d = d.charAt(0).toUpperCase() + d.slice(1);
+  return d.length > 60 ? d.slice(0, 60).trim() : d;
+}
+
 export function parse(text, { hoje, padrao = 'PF' } = {}) {
   const raw = String(text || '').trim();
   let t = extensoParaDigitos(norm(raw));
@@ -151,8 +181,11 @@ export function parse(text, { hoje, padrao = 'PF' } = {}) {
   // ---- tipo, conta, status
   const tipo = RECEITA.test(t) ? 'R' : 'P';
   let conta = padrao;
-  if (/\b(empresa|pj|loja|cnpj|negocio|firma|fornecedor|fornecedores|cliente|clientes|vendas|faturei|faturamento|das|maquininha)\b/.test(t)) conta = 'PJ';
-  if (/\b(pessoal|pf|minha casa|particular)\b/.test(t)) conta = 'PF';
+  const pfExp = /\b(pessoa fisica|fisica|pf|cpf|pessoal|particular|minha casa)\b/.test(t);
+  const pjExp = /\b(pessoa juridica|juridica|pj|cnpj|empresa|firma)\b/.test(t);
+  if (pfExp && !pjExp) conta = 'PF';
+  else if (pjExp) conta = 'PJ';
+  else if (/\b(loja|negocio|fornecedor|fornecedores|cliente|clientes|vendas|faturei|faturamento|das|maquininha)\b/.test(t)) conta = 'PJ';
   let pago;
   if (PASSADO.test(t)) pago = true;
   else if (FUTURO.test(t)) pago = false;
@@ -174,24 +207,7 @@ export function parse(text, { hoje, padrao = 'PF' } = {}) {
 
   const cat = guessCat(t, conta, tipo);
 
-  // ---- descrição: texto original sem valor, data e palavras de comando
-  let desc = semExtenso(raw)
-    .replace(/r\$\s*/gi, ' ')
-    .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ')
-    .replace(/\bdia\s+\d{1,2}\b/gi, ' ')
-    .replace(/\d{1,3}(\.\d{3})+(,\d{1,2})?|\d+([.,]\d{1,2})?/g, ' ')
-    .replace(/\b(mil|k|reais|real|contos?|pila)\b/gi, ' ')
-    .replace(/\b(paguei|pagar|pago|paga|gastei|comprei|recebi|receber|recebido|entrou|vendi|faturei|ganhei|transferi|caiu|quitei|vence|vencimento|hoje|ontem|anteontem|amanhã|amanha|no pix|via pix|pix|no cartão|no cartao|em dinheiro|da empresa|na empresa|pela empresa|empresa|pessoal|pj|pf)\b/gi, ' ')
-    .replace(/[.!?]+$/, ' ')
-    .replace(/\b(e)\s+(?=(de|do|da|no|na)\b)/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^(de|do|da|dos|das|no|na|o|a|um|uma|com|em|pra|para|referente|e)\s+/i, '')
-    .replace(/\s+(de|do|da|no|na|em|com|e)$/i, '')
-    .trim();
-  for (let i = 0; i < 4; i++) desc = desc.replace(/^(de|do|da|dos|das|no|na|o|a|com|em|pra|para|e|dia)\s+/i, '').replace(/\s+(de|do|da|dos|das|no|na|em|com|e|dia|o|a|pra|para)$/i, '').trim();
-  if (desc.length < 2) desc = cat;
-  desc = desc.charAt(0).toUpperCase() + desc.slice(1);
-  if (desc.length > 60) desc = desc.slice(0, 60);
+  const desc = titulo(raw, cat);
 
   return { tipo, conta, valor, venc: data, pago, dataPag: pago ? data : '', cat, desc, forma };
 }
