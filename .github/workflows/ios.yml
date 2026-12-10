@@ -52,7 +52,7 @@ jobs:
 
       - name: Ícone e tela de abertura
         run: |
-          npx @capacitor/assets generate --ios --iconBackgroundColor '#4fb3e8' --splashBackgroundColor '#4fb3e8' || echo "Aviso - ícones não gerados"
+          npx @capacitor/assets generate --ios --iconBackgroundColor '#0b1b30' --splashBackgroundColor '#0b1b30' --iconBackgroundColorDark '#0b1b30' --splashBackgroundColorDark '#0b1b30' || echo "Aviso - ícones não gerados"
 
       - name: Sincronizar plugins
         run: npx cap sync ios
@@ -61,7 +61,7 @@ jobs:
         run: |
           P=ios/App/App/Info.plist
           set_key() { /usr/libexec/PlistBuddy -c "Delete :$1" "$P" 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" "$P"; }
-          set_key CFBundleDisplayName string "Caixa"
+          set_key CFBundleDisplayName string "Fluxora"
           set_key CFBundleShortVersionString string "1.0.${BUILD_NUMBER}"
           set_key CFBundleVersion string "${BUILD_NUMBER}"
           set_key NSCameraUsageDescription string "Para ler o código de barras de boletos e fotografar comprovantes."
@@ -81,26 +81,26 @@ jobs:
             build | tail -n 80
           rm -rf Payload && mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qry ../../Caixa.ipa Payload
-          ls -lh ../../Caixa.ipa
+          zip -qry ../../Fluxora.ipa Payload
+          ls -lh ../../Fluxora.ipa
 
       - name: Fonte para o SideStore
         run: |
-          SIZE=$(stat -f%z Caixa.ipa)
+          SIZE=$(stat -f%z Fluxora.ipa)
           DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/ios-${BUILD_NUMBER}/Caixa.ipa"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/ios-${BUILD_NUMBER}/Fluxora.ipa"
           ICON="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/icon-512.png"
           cat > source.json <<JSON
           {
-            "name": "Caixa",
-            "identifier": "br.com.jorgejrlf.caixa.source",
+            "name": "Fluxora",
+            "identifier": "br.com.jorgejrlf.fluxora.source",
             "apps": [{
-              "name": "Caixa",
-              "bundleIdentifier": "br.com.jorgejrlf.caixa",
+              "name": "Fluxora",
+              "bundleIdentifier": "br.com.jorgejrlf.fluxora",
               "developerName": "Jorge Fernandes",
               "localizedDescription": "Contas a pagar e a receber, pessoal e empresa.",
               "iconURL": "${ICON}",
-              "tintColor": "4fb3e8",
+              "tintColor": "ff7a1a",
               "versions": [{ "version": "1.0.${BUILD_NUMBER}", "buildVersion": "${BUILD_NUMBER}", "date": "${DATE}", "downloadURL": "${URL}", "size": ${SIZE}, "minOSVersion": "15.5" }]
             }],
             "news": []
@@ -112,11 +112,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ios-${{ github.run_number }}
-          name: Caixa 1.0.${{ github.run_number }}
+          name: Fluxora 1.0.${{ github.run_number }}
           make_latest: true
           body: |
-            App Caixa para iPhone, sem assinatura, para instalar pelo SideStore.
+            App Fluxora para iPhone, sem assinatura, para instalar pelo SideStore.
             Fonte do SideStore: https://github.com/${{ github.repository }}/releases/latest/download/source.json
           files: |
-            app/Caixa.ipa
+            app/Fluxora.ipa
             app/source.json

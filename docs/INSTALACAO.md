@@ -1,4 +1,4 @@
-# Caixa PF e PJ – instalação no iPhone (grátis, via SideStore)
+# Fluxora – instalação no iPhone (grátis, via SideStore) e no Android
 
 O app guarda tudo num banco SQLite dentro do iPhone. Nada vai para servidor, exceto as mensagens do Telegram, que ficam numa fila temporária até o app buscar e depois são apagadas.
 
@@ -27,12 +27,12 @@ Você vai precisar de: um PC com Windows 10/11 64-bit, o cabo do iPhone, o **App
 7. **No iPhone:** Ajustes › Privacidade e Segurança › role até o fim › **Modo de Desenvolvedor** › ativar. O iPhone reinicia; depois, toque em **Ativar**.
 8. Abra o **LocalDevVPN** (conectado) e depois o **SideStore**. Entre com o mesmo Apple ID. Em **My Apps**, toque no contador **7 DAYS** do SideStore para renovar. Se perguntar sobre certificado, toque em **Sim / Refresh Now**.
 
-## 2. Instalar o Caixa
+## 2. Instalar o Fluxora
 
 1. No SideStore, aba **Sources** › **+** › cole:
    `https://github.com/jorgejrlf/caixa/releases/latest/download/source.json`
-2. Toque em **Caixa** › **Free / Install**.
-3. Alternativa: no Safari do iPhone, abra a página de [Releases](https://github.com/jorgejrlf/caixa/releases/latest), baixe o `Caixa.ipa`, e no SideStore toque em **My Apps › +** e escolha o arquivo.
+2. Toque em **Fluxora** › **Free / Install**.
+3. Alternativa: no Safari do iPhone, abra a página de [Releases](https://github.com/jorgejrlf/caixa/releases/latest), baixe o `Fluxora.ipa`, e no SideStore toque em **My Apps › +** e escolha o arquivo.
 
 Atualizações: quando você mudar o código, o GitHub gera uma versão nova. Ela aparece no SideStore (aba Updates). **Atualizar não apaga os dados.**
 
@@ -48,9 +48,9 @@ Apps instalados com Apple ID gratuito valem 7 dias. O SideStore renova antes dis
 
 Dicas:
 - Às vezes o Atalhos mostra "a operação demorou demais", mas a renovação funciona. Confira no SideStore se o contador voltou para 7 dias.
-- Se o Caixa parar de abrir, abra o LocalDevVPN, depois o SideStore › My Apps › toque no contador. **Os dados continuam lá.**
+- Se o Fluxora parar de abrir, abra o LocalDevVPN, depois o SideStore › My Apps › toque no contador. **Os dados continuam lá.**
 - Depois de atualizar o iOS, restaurar o iPhone ou trocar a senha do Apple ID, pode ser preciso refazer o passo 5 da seção 1 (iloader) no PC.
-- Nunca apague o app Caixa: os dados ficam dentro dele. Se apagar, só o backup recupera.
+- Nunca apague o app Fluxora: os dados ficam dentro dele. Se apagar, só o backup recupera.
 
 ## 4. Robô do Telegram (você faz uma vez)
 
@@ -76,7 +76,7 @@ Custos: plano gratuito da Cloudflare (100 mil requisições/dia) e Telegram grá
 
 1. No GitHub: *Settings › Secrets and variables › Actions*, crie `ANDROID_KEYSTORE_PASSWORD` e `ANDROID_KEYSTORE_B64` com os valores do arquivo `Chave-Android-Caixa.txt` (guarde esse arquivo: sem ele as atualizações não instalam por cima).
 2. *Actions › App Android (APK) › Run workflow* (ou qualquer alteração em `app/` dispara sozinho).
-3. No celular Android, abra <https://github.com/jorgejrlf/caixa/releases>, baixe o `Caixa.apk` da versão “Caixa Android” mais recente e toque para instalar. Permita “instalar apps desconhecidos” quando o Android pedir.
+3. No celular Android, abra <https://github.com/jorgejrlf/caixa/releases>, baixe o `Fluxora.apk` da versão “Fluxora Android” mais recente e toque para instalar. Permita “instalar apps desconhecidos” quando o Android pedir.
 4. Para atualizar, baixe e instale o APK novo por cima: os dados continuam.
 
 ## 6. Primeiro uso no app

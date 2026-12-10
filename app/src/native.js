@@ -56,7 +56,7 @@ export const lock = isNative ? {
   async available() { try { const r = await BiometricAuth.checkBiometry(); return !!(r.isAvailable || r.deviceIsSecure); } catch (e) { return false; } },
   async auth(reason) {
     try {
-      await BiometricAuth.authenticate({ reason, cancelTitle: 'Cancelar', allowDeviceCredential: true, iosFallbackTitle: 'Usar código', androidTitle: 'Caixa', androidSubtitle: reason, androidConfirmationRequired: false });
+      await BiometricAuth.authenticate({ reason, cancelTitle: 'Cancelar', allowDeviceCredential: true, iosFallbackTitle: 'Usar código', androidTitle: 'Fluxora', androidSubtitle: reason, androidConfirmationRequired: false });
       return true;
     } catch (e) {
       const code = String((e && (e.code || e.message)) || 'erro');

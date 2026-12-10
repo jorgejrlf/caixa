@@ -1,6 +1,6 @@
 {
-  "appId": "br.com.jorgejrlf.caixa",
-  "appName": "Caixa",
+  "appId": "br.com.jorgejrlf.fluxora",
+  "appName": "Fluxora",
   "webDir": "www",
   "ios": {
     "contentInset": "never",

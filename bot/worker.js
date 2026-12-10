@@ -1,4 +1,4 @@
-// Robô do Telegram do app Caixa (Cloudflare Workers + KV).
+// Robô do Telegram do app Fluxora (Cloudflare Workers + KV).
 // Os lançamentos ficam numa fila temporária até o app buscar; depois são apagados daqui.
 import { parse } from '../shared/parse.js';
 
@@ -46,7 +46,7 @@ Comandos:
 desfazer – apaga o último lançamento
 /ajuda – esta mensagem
 
-Os lançamentos aparecem no app Caixa quando ele for aberto.`;
+Os lançamentos aparecem no app Fluxora quando ele for aberto.`;
 
 const toB64 = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 
@@ -90,9 +90,9 @@ async function telegram(update, env) {
     await env.KV.put('chat:' + chat, JSON.stringify({ h, padrao: (st && st.padrao) || 'PF' }));
     await env.KV.put('tok:' + h, JSON.stringify({ chat }));
     await env.KV.delete('pair:' + m[1]);
-    return send(env, chat, '✅ Conectado ao app Caixa!\n\n' + AJUDA);
+    return send(env, chat, '✅ Conectado ao Fluxora!\n\n' + AJUDA);
   }
-  if (!st) return send(env, chat, 'Olá! Para começar, abra o app Caixa › Ajustes › Lançar pelo Telegram › Conectar, e me envie o código assim:\n\n/conectar 123456');
+  if (!st) return send(env, chat, 'Olá! Para começar, abra o app Fluxora › Ajustes › Lançar pelo Telegram › Conectar, e me envie o código assim:\n\n/conectar 123456');
   if (/^\/(start|ajuda|help)/.test(cmd)) return send(env, chat, AJUDA);
   const p = cmd.match(/^\/padrao(?:@\w+)?\s*(pf|pj|pessoal|empresa)?$/);
   if (p) {
@@ -157,7 +157,7 @@ export default {
       await env.KV.delete('tok:' + a.h); await env.KV.delete('chat:' + a.chat);
       return J({ ok: true });
     }
-    if (path === '/') return new Response('Robô do Caixa no ar.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (path === '/') return new Response('Robô do Fluxora no ar.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     return J({ error: 'not found' }, 404);
   }
 };

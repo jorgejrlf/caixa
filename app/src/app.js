@@ -257,7 +257,7 @@ function vAj() {
   <section class="card"><h2>Dados de exemplo</h2><p class="note">${ex ? `${ex} lançamentos de exemplo carregados.` : 'Carregue 6 meses fictícios de uma pequena loja e de uma pessoa para ver tudo funcionando.'}</p>
   <div class="btns">${ex ? '<button class="btn alt" data-act="tiraex">Remover exemplos</button>' : '<button class="btn alt" data-act="exemplo">Carregar exemplos</button>'}</div></section>
   <section class="card"><h2>Apagar tudo</h2><p class="note">Remove todos os ${S.items.length} lançamentos e comprovantes. Não dá para desfazer: faça um backup antes.</p><div class="btns"><button class="btn ${S.wipeArm ? 'hot' : 'alt'}" data-act="wipe">${S.wipeArm ? 'Confirmar: apagar tudo' : 'Apagar todos os lançamentos'}</button></div></section>
-  <p class="note" style="text-align:center;margin-top:18px">Caixa ${esc(CONF.build ? 'versão 1.0.' + CONF.build : 'versão de desenvolvimento')}</p>`;
+  <p class="note" style="text-align:center;margin-top:18px">Fluxora ${esc(CONF.build ? 'versão 1.0.' + CONF.build : 'versão de desenvolvimento')}</p>`;
 }
 function render() {
   try { localStorage.setItem('fin-ui', JSON.stringify({ tab: S.tab, conta: S.conta })); } catch (e) {}
@@ -369,7 +369,7 @@ async function doSched() {
     out.sort((a, b) => a.at - b.at);
     const lista = out.slice(0, 58);
     const b1 = new Date(now.getFullYear(), now.getMonth() + 1, 1, hora, 0, 0);
-    lista.push({ id: 999, at: b1, title: 'Hora do backup do Caixa', body: 'Abra o app › Ajustes › Fazer backup. Leva 10 segundos.' });
+    lista.push({ id: 999, at: b1, title: 'Hora do backup do Fluxora', body: 'Abra o app › Ajustes › Fazer backup. Leva 10 segundos.' });
     await N.notify.reschedule(lista);
   } catch (e) { /* sem permissão ou sem suporte: ignora */ }
 }
@@ -412,7 +412,7 @@ async function gerarPDF() {
   const tit = s => { precisa(14); y += 4; txt(s, M, { b: 1, s: 13 }); y += 2; doc.setDrawColor(79, 179, 232); doc.setLineWidth(.6); doc.line(M, y, W - M, y); y += 6; };
   const kv = (l, v, b) => { precisa(6); txt(l, M, { b }); txt(v, W - M, { a: 'right', b }); y += 6; };
   doc.setFillColor(79, 179, 232); doc.rect(0, 0, W, 30, 'F'); y = 13;
-  txt('Caixa PF e PJ', M, { b: 1, s: 18, c: [8, 25, 44] }); y += 8;
+  txt('Fluxora · finanças PF e PJ', M, { b: 1, s: 18, c: [8, 25, 44] }); y += 8;
   txt(`Relatório de ${MESL[+k.slice(5) - 1]} de ${k.slice(0, 4)} · ${S.conta === 'ALL' ? 'pessoal + empresa' : S.conta === 'PF' ? 'pessoal' : 'empresa'} · gerado em ${dmy(TODAY)}`, M, { s: 10, c: [8, 25, 44] }); y = 42;
   tit('Resumo do mês');
   kv('Entradas previstas', money(a.rec)); kv('Saídas previstas', money(a.pag)); kv('Resultado previsto', money(a.rec - a.pag), 1);
@@ -439,7 +439,7 @@ async function gerarPDF() {
   }
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`Página ${i} de ${n}`, W - M, 292, { align: 'right' }); }
   const b64 = doc.output('datauristring').split(',')[1];
-  await N.shareFile(`Caixa-${k}.pdf`, b64, 'application/pdf', true);
+  await N.shareFile(`Fluxora-${k}.pdf`, b64, 'application/pdf', true);
 }
 
 /* ---------- importação de extrato ---------- */
@@ -486,7 +486,7 @@ async function backup() {
   const anexos = {};
   for (const e of S.items.filter(x => x.anexo)) { const b = await N.db.getAnexo(e.id).catch(() => null); if (b) anexos[e.id] = b; }
   const cfg = { ...S.cfg }; delete cfg.tgToken; delete cfg.tgOk;
-  const ok = await N.shareFile(`backup-caixa-${TODAY}.json`, JSON.stringify({ app: 'caixa-pf-pj', v: 2, data: TODAY, cfg, items: S.items, anexos }), 'application/json', false);
+  const ok = await N.shareFile(`backup-fluxora-${TODAY}.json`, JSON.stringify({ app: 'caixa-pf-pj', v: 2, data: TODAY, cfg, items: S.items, anexos }), 'application/json', false);
   if (ok) { S.cfg.lastBkp = TODAY; await saveCfg(); toast('Backup gerado'); }
 }
 async function importText(txt) {
@@ -520,7 +520,7 @@ let authing = false;
 async function unlock() {
   if (authing) return;                       // evita abrir dois pedidos de digital ao mesmo tempo
   authing = true; S.authing = true;
-  const r = await N.lock.auth('Desbloquear o Caixa');
+  const r = await N.lock.auth('Desbloquear o Fluxora');
   authing = false; setTimeout(() => { S.authing = false; }, 2000);   // a janela da biometria pausa/retoma o app
   if (r === true) { S.locked = false; S.pausedAt = 0; $('#lock').hidden = true; syncTg(); }
   else if (r && r.erro) toast('Biometria: ' + r.erro);
@@ -563,8 +563,8 @@ document.addEventListener('click', async ev => {
     case 'extrato': $('#fext').click(); break;
     case 'impok': await aplicaImp(); break;
     case 'impx': S.imp = null; $('#simp').hidden = true; break;
-    case 'csvmes': N.shareFile(`caixa-${S.mes}.csv`, '﻿' + csv(its().filter(e => mk(e.venc) === S.mes)), 'text/csv', false); break;
-    case 'csvall': N.shareFile(`caixa-completo-${TODAY}.csv`, '﻿' + csv(its()), 'text/csv', false); break;
+    case 'csvmes': N.shareFile(`fluxora-${S.mes}.csv`, '﻿' + csv(its().filter(e => mk(e.venc) === S.mes)), 'text/csv', false); break;
+    case 'csvall': N.shareFile(`fluxora-completo-${TODAY}.csv`, '﻿' + csv(its()), 'text/csv', false); break;
     case 'pdf': try { await gerarPDF(); } catch (e) { toast('Erro ao gerar o PDF'); } break;
     case 'unlock': unlock(); break;
     case 'tgpair': {

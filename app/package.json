@@ -1,8 +1,8 @@
 {
-  "name": "caixa-app",
+  "name": "fluxora-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Caixa PF e PJ - app nativo (Capacitor + SQLite)",
+  "description": "Fluxora - finanças PF e PJ, app nativo (Capacitor + SQLite)",
   "scripts": {
     "build:web": "node scripts/build-web.mjs"
   },

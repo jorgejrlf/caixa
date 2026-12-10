@@ -63,7 +63,7 @@ jobs:
 
       - name: Ícone e tela de abertura
         run: |
-          npx @capacitor/assets generate --android --iconBackgroundColor '#4fb3e8' --splashBackgroundColor '#4fb3e8' || echo "Aviso - ícones não gerados"
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0b1b30' --splashBackgroundColor '#0b1b30' --iconBackgroundColorDark '#0b1b30' --splashBackgroundColorDark '#0b1b30' || echo "Aviso - ícones não gerados"
 
       - name: Sincronizar plugins
         run: npx cap sync android
@@ -80,22 +80,22 @@ jobs:
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > ks.jks
             "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-            "$BT/apksigner" sign --ks ks.jks --ks-key-alias caixa --ks-pass env:KS_PASS --key-pass env:KS_PASS --out Caixa.apk aligned.apk
+            "$BT/apksigner" sign --ks ks.jks --ks-key-alias caixa --ks-pass env:KS_PASS --key-pass env:KS_PASS --out Fluxora.apk aligned.apk
             rm -f ks.jks aligned.apk
-            "$BT/apksigner" verify Caixa.apk && echo "APK assinado com a chave do projeto" >> $GITHUB_STEP_SUMMARY
+            "$BT/apksigner" verify Fluxora.apk && echo "APK assinado com a chave do projeto" >> $GITHUB_STEP_SUMMARY
           else
-            cp android/app/build/outputs/apk/debug/app-debug.apk Caixa.apk
+            cp android/app/build/outputs/apk/debug/app-debug.apk Fluxora.apk
             echo "⚠️ APK de teste: sem a chave do projeto (segredos ANDROID_KEYSTORE_*). Versões futuras assinadas com a chave não vão atualizar este por cima." >> $GITHUB_STEP_SUMMARY
           fi
-          ls -lh Caixa.apk
+          ls -lh Fluxora.apk
 
       - name: Publicar versão
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-${{ github.run_number }}
-          name: Caixa Android 1.0.${{ github.run_number }}
+          name: Fluxora Android 1.0.${{ github.run_number }}
           make_latest: false
           body: |
-            App Caixa para Android. Baixe o Caixa.apk no celular e toque para instalar
+            App Fluxora para Android. Baixe o Fluxora.apk no celular e toque para instalar
             (permita "instalar apps desconhecidos" para o navegador ou o app de arquivos).
-          files: app/Caixa.apk
+          files: app/Fluxora.apk
