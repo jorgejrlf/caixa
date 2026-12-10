@@ -345,6 +345,7 @@ const vstat = t => { $('#vstat').textContent = t; };
 function micOn(on) { VZ.on = on; $('#vmic').classList.toggle('on', on); $('#vmic').setAttribute('aria-label', on ? 'Parar e usar' : 'Começar a ouvir'); }
 async function abrirVoz() {
   $('#vtexto').textContent = ''; $('#vin').value = ''; vstat(''); $('#svoz').hidden = false;
+  $('#vver').textContent = 'versão 1.0.' + (CONF.build || 'dev');
   if (await N.voice.available()) ouvir(); else vstat('Reconhecimento de voz indisponível aqui. Digite a frase abaixo.');
 }
 async function ouvir() {
@@ -369,11 +370,16 @@ async function terminar() {
   clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false);
   N.voice.stop();                    // não espera: em alguns Android o 'parar' nunca responde
   if (!VZ.texto.trim()) { vstat('Não ouvi nada. Toque no microfone e tente de novo.'); return; }
+  $('#vin').value = VZ.texto.trim();          // se algo falhar, basta tocar em Usar
   vstat('Entendi! Abrindo o lançamento…');
   usarFrase(VZ.texto, true);
 }
 function fecharVoz() { if (VZ.on) { VZ.fim = true; clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false); N.voice.stop(); } $('#svoz').hidden = true; }
 async function usarFrase(texto, falado) {
+  try { await montarDaFrase(texto, falado); }
+  catch (e) { $('#svoz').hidden = false; vstat('Erro ao abrir o lançamento: ' + ((e && e.message) || e) + '. Toque em Usar.'); }
+}
+async function montarDaFrase(texto, falado) {
   const p = parse(texto, { hoje: TODAY, padrao: S.conta === 'PJ' ? 'PJ' : 'PF' });
   if (!p.valor) { vstat('Não achei o valor. Tente: “paguei 150 de luz da empresa”.'); return; }
   $('#svoz').hidden = true;
