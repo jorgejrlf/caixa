@@ -367,8 +367,9 @@ async function ouvir() {
 async function terminar() {
   if (VZ.fim) return; VZ.fim = true;
   clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false);
-  await N.voice.stop();
+  N.voice.stop();                    // não espera: em alguns Android o 'parar' nunca responde
   if (!VZ.texto.trim()) { vstat('Não ouvi nada. Toque no microfone e tente de novo.'); return; }
+  vstat('Entendi! Abrindo o lançamento…');
   usarFrase(VZ.texto, true);
 }
 function fecharVoz() { if (VZ.on) { VZ.fim = true; clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false); N.voice.stop(); } $('#svoz').hidden = true; }

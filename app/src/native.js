@@ -123,7 +123,11 @@ export const voice = isNative ? {
     await SpeechRecognition.addListener('listeningState', d => { if (d && d.status === 'stopped') onEnd(); });
     await SpeechRecognition.start({ language: 'pt-BR', maxResults: 1, partialResults: true, popup: false });
   },
-  async stop() { try { await SpeechRecognition.stop(); } catch (e) {} await SpeechRecognition.removeAllListeners().catch(() => {}); }
+  async stop() {
+    const ate = ms => new Promise(r => setTimeout(r, ms));
+    try { await Promise.race([SpeechRecognition.stop(), ate(800)]); } catch (e) {}
+    try { await Promise.race([SpeechRecognition.removeAllListeners(), ate(800)]); } catch (e) {}
+  }
 } : web.voice;
 
 export async function newPdf() { return new jsPDF({ unit: 'mm', format: 'a4' }); }
