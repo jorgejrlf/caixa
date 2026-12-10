@@ -443,6 +443,12 @@ async function gerarPDF() {
 }
 
 /* ---------- importação de extrato ---------- */
+// Bancos brasileiros costumam gerar OFX em Windows-1252 (ANSI); tenta UTF-8 e cai para 1252.
+async function lerTexto(f) {
+  const buf = await f.arrayBuffer();
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+}
 function renderImp() {
   const I = S.imp; if (!I) return;
   const rows = I.rows, sel = rows.filter(r => r.on).length;
@@ -577,11 +583,13 @@ document.addEventListener('click', async ev => {
 });
 document.addEventListener('change', async e => {
   const id = e.target.id;
-  if (id === 'fimp' && e.target.files[0]) { const t = await e.target.files[0].text(); e.target.value = ''; await importText(t); }
+  if (id === 'fimp' && e.target.files[0]) { const t = await lerTexto(e.target.files[0]); e.target.value = ''; await importText(t); }
   else if (id === 'fext' && e.target.files[0]) {
-    const f = e.target.files[0], t = await f.text(); e.target.value = '';
+    const f = e.target.files[0]; e.target.value = '';
+    if (/\.(pdf|xlsx?|png|jpe?g)$/i.test(f.name)) { toast('Use o extrato em OFX ou CSV (no app do banco: exportar extrato › OFX)'); return; }
+    let t; try { t = await lerTexto(f); } catch (er) { toast('Não consegui abrir o arquivo'); return; }
     const raw = lerExtrato(t, f.name);
-    if (!raw.length) { toast('Não encontrei movimentações nesse arquivo'); return; }
+    if (!raw.length) { toast(/<OFX|OFXHEADER/i.test(t) ? 'O OFX não tem movimentações no período' : 'Não encontrei movimentações nesse arquivo (use OFX ou CSV)'); return; }
     S.imp = { nome: f.name, raw, conta: S.conta === 'PJ' ? 'PJ' : 'PF', inv: false }; recalcImp(); $('#simp').hidden = false;
   }
   else if (id === 'iinv') { S.imp.inv = e.target.checked; recalcImp(); }
