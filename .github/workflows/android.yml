@@ -65,6 +65,17 @@ jobs:
         run: |
           npx @capacitor/assets generate --android --iconBackgroundColor '#0b1b30' --splashBackgroundColor '#0b1b30' --iconBackgroundColorDark '#0b1b30' --splashBackgroundColorDark '#0b1b30' || echo "Aviso - ícones não gerados"
 
+      - name: Conferir ícone adaptável
+        run: |
+          R=android/app/src/main/res
+          ls $R/mipmap-xxxhdpi/ || true
+          if ls $R/mipmap-xxxhdpi/ic_launcher_foreground.png >/dev/null 2>&1; then
+            echo "Ícone adaptável gerado"
+          else
+            echo "Sem camadas do ícone adaptável: usando o ícone PNG em todas as versões"
+            rm -rf $R/mipmap-anydpi-v26
+          fi
+
       - name: Sincronizar plugins
         run: npx cap sync android
 
