@@ -132,6 +132,14 @@ textarea{min-height:70px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .ck{display:flex;align-items:center;gap:10px;margin-top:14px;min-height:44px}
 .ck input{width:22px;height:22px;min-height:0}
+.fabmic{position:fixed;right:max(16px,max(env(safe-area-inset-right),var(--safe-area-inset-right,0px)));bottom:calc(148px + max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)));z-index:10;width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 6px 18px rgba(16,34,58,.25)}
+.fabmic svg{width:26px;height:26px}
+.mic{width:104px;height:104px;border-radius:50%;border:0;margin:22px auto 8px;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.mic svg{width:44px;height:44px}
+.mic.on{background:var(--hot);color:#10223a;border-color:var(--hot);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.vt{font:600 18px/1.35 Outfit,sans-serif;min-height:1.4em;margin:6px 0 14px}
+.ouvi{background:var(--card);border-radius:10px;padding:8px 12px;margin:10px 0 0;font-size:14px;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:calc(150px + max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:30}
 .toast.on{opacity:1}
 @media(min-width:900px){.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}}
@@ -151,6 +159,7 @@ textarea{min-height:70px}
 .pnl .seg{background:var(--card)}
 .pnl .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
+<button class="fabmic" data-act="voz" aria-label="Lançar por voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
 <button class="fab" data-act="novo">+ Lançar</button>
 <nav class="tabs" id="tabs" aria-label="Seções">
   <button data-tab="inicio"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Painel</button>
@@ -162,6 +171,7 @@ textarea{min-height:70px}
 <div class="sheet" id="sheet" hidden>
  <form class="pnl" id="frm" autocomplete="off">
   <h2 id="ftitle">Novo lançamento</h2>
+  <p class="ouvi" id="fouvi" hidden></p>
   <div class="btns" id="wbol" style="margin-top:12px"><button type="button" class="btn alt" data-act="scan" id="bscan">Ler código de barras</button><button type="button" class="btn alt" data-act="digcod">Digitar código do boleto</button></div>
   <div class="fld" id="wcod" hidden><span>Linha digitável ou código de barras</span><div style="display:flex;gap:8px"><input id="fcod" inputmode="numeric" placeholder="Só os números" autocomplete="off"><button type="button" class="btn" data-act="usacod">Usar</button></div></div>
   <div class="ctl" style="margin-top:14px">
@@ -189,6 +199,15 @@ textarea{min-height:70px}
   <div class="btns"><button class="btn" type="submit">Salvar</button><button class="btn alt" type="button" data-act="fechar">Cancelar</button><button class="btn alt" type="button" id="bdel" data-act="excluir" style="margin-left:auto">Excluir</button></div>
  </form>
 </div>
+<div class="sheet" id="svoz" hidden><div class="pnl" style="text-align:center">
+  <h2>Fale o lançamento</h2>
+  <p class="note" style="margin-top:6px">Ex.: “paguei 150 de luz da empresa” ou “mercado 245 e 90 pessoal”.</p>
+  <button type="button" class="mic" id="vmic" data-act="vmic" aria-label="Começar a ouvir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
+  <p class="note" id="vstat" role="status"></p>
+  <p class="vt" id="vtexto"></p>
+  <div class="fld" style="text-align:left"><span>Ou digite a frase</span><div style="display:flex;gap:8px"><input id="vin" placeholder="mercado 50 pessoal" autocomplete="off"><button class="btn" type="button" data-act="vusar">Usar</button></div></div>
+  <div class="btns" style="justify-content:center"><button class="btn alt" type="button" data-act="vfechar">Cancelar</button></div>
+</div></div>
 <div class="sheet" id="simp" hidden><div class="pnl" id="impc"></div></div>
 <div class="sheet" id="sver" hidden><div class="pnl" style="text-align:center"><img id="verimg" alt="Comprovante" style="max-width:100%;border-radius:12px"><div class="btns" style="justify-content:center"><button class="btn alt" type="button" data-act="fecharver">Fechar</button></div></div></div>
 <div class="lock" id="lock" hidden><div><h1>Fluxora</h1><p style="opacity:.85;margin:0 0 18px">Seus dados estão protegidos.</p><button class="btn hot" type="button" data-act="unlock">Desbloquear</button></div></div>

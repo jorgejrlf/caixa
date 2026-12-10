@@ -1,5 +1,5 @@
 import * as N from './native.js';
-import { CATS, guessCat } from '../../shared/parse.js';
+import { CATS, guessCat, parse } from '../../shared/parse.js';
 import { lerBoleto, categoriaDoBoleto } from './boleto.js';
 import { lerExtrato, conciliar } from './extrato.js';
 import { ANEXOS, aliquota } from './simples.js';
@@ -272,6 +272,7 @@ function render() {
   document.querySelectorAll('svg[data-chart]').forEach(s => ro.observe(s));
   if (fq) { const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
   document.querySelector('.fab').hidden = S.tab === 'aj';
+  document.querySelector('.fabmic').hidden = S.tab === 'aj';
 }
 
 /* ---------- formulário ---------- */
@@ -291,7 +292,7 @@ function syncForm() {
 }
 async function openForm(e) {
   S.edit = e || null; S.delArm = false; S.ft = e ? e.tipo : 'P'; S.fc = e ? e.conta : (S.conta === 'ALL' ? 'PF' : S.conta); S.anexo = undefined; S.anexoPrev = null;
-  $('#ftitle').textContent = e ? 'Editar lançamento' : 'Novo lançamento'; F.reset(); $('#wcod').hidden = true;
+  $('#ftitle').textContent = e ? 'Editar lançamento' : 'Novo lançamento'; F.reset(); $('#wcod').hidden = true; $('#fouvi').hidden = true;
   F.forma.innerHTML = FORMAS.map(x => `<option>${x}</option>`).join(''); fillCats(e && e.cat);
   F.desc.value = e ? e.desc : ''; F.valor.value = e ? e.valor.toFixed(2).replace('.', ',') : ''; F.venc.value = e ? e.venc : (mk(TODAY) === S.mes ? TODAY : S.mes + '-01');
   F.forma.value = e && FORMAS.includes(e.forma) ? e.forma : 'Pix'; F.pago.checked = !!(e && e.pago); F.dataPag.value = e && e.dataPag || TODAY; F.obs.value = e && e.obs || '';
@@ -334,7 +335,52 @@ F.addEventListener('submit', async ev => {
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeForm(); });
 $('#simp').addEventListener('click', e => { if (e.target.id === 'simp') { S.imp = null; $('#simp').hidden = true; } });
 $('#sver').addEventListener('click', e => { if (e.target.id === 'sver') $('#sver').hidden = true; });
+$('#svoz').addEventListener('click', e => { if (e.target.id === 'svoz') fecharVoz(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'vin') { e.preventDefault(); const t = e.target.value.trim(); if (t) usarFrase(t, false); } });
 F.addEventListener('change', e => { if (['pago', 'rep'].includes(e.target.name)) syncForm(); });
+
+/* ---------- lançamento por voz dentro do app ---------- */
+const VZ = { on: false, texto: '', t: null, max: null, fim: false };
+const vstat = t => { $('#vstat').textContent = t; };
+function micOn(on) { VZ.on = on; $('#vmic').classList.toggle('on', on); $('#vmic').setAttribute('aria-label', on ? 'Parar e usar' : 'Começar a ouvir'); }
+async function abrirVoz() {
+  $('#vtexto').textContent = ''; $('#vin').value = ''; vstat(''); $('#svoz').hidden = false;
+  if (await N.voice.available()) ouvir(); else vstat('Reconhecimento de voz indisponível aqui. Digite a frase abaixo.');
+}
+async function ouvir() {
+  if (VZ.on) { terminar(); return; }
+  try { if (!(await N.voice.perm())) { vstat('Permita o microfone e o reconhecimento de voz nos ajustes do celular.'); return; } }
+  catch (e) { vstat('Não consegui pedir acesso ao microfone.'); return; }
+  VZ.texto = ''; VZ.fim = false; $('#vtexto').textContent = ''; micOn(true); vstat('Ouvindo… fale o lançamento');
+  clearTimeout(VZ.max); VZ.max = setTimeout(terminar, 20000);
+  try {
+    await N.voice.start(t => {                       // texto parcial enquanto a pessoa fala
+      VZ.texto = t; $('#vtexto').textContent = '“' + t + '”';
+      clearTimeout(VZ.t); VZ.t = setTimeout(terminar, 1800);   // 1,8 s de silêncio encerra
+    }, () => { if (VZ.on) terminar(); });
+  } catch (e) { micOn(false); vstat('Não consegui usar o microfone: ' + (e.message || e)); }
+}
+async function terminar() {
+  if (VZ.fim) return; VZ.fim = true;
+  clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false);
+  await N.voice.stop();
+  if (!VZ.texto.trim()) { vstat('Não ouvi nada. Toque no microfone e tente de novo.'); return; }
+  usarFrase(VZ.texto, true);
+}
+function fecharVoz() { if (VZ.on) { VZ.fim = true; clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false); N.voice.stop(); } $('#svoz').hidden = true; }
+async function usarFrase(texto, falado) {
+  const p = parse(texto, { hoje: TODAY, padrao: S.conta === 'PJ' ? 'PJ' : 'PF' });
+  if (!p.valor) { vstat('Não achei o valor. Tente: “paguei 150 de luz da empresa”.'); return; }
+  $('#svoz').hidden = true;
+  await openForm();
+  S.ft = p.tipo; S.fc = p.conta; fillCats(CATS[p.conta][p.tipo].includes(p.cat) ? p.cat : undefined);
+  F.desc.value = p.desc; F.valor.value = p.valor.toFixed(2).replace('.', ','); F.venc.value = p.venc;
+  if (p.forma && FORMAS.includes(p.forma)) F.forma.value = p.forma;
+  F.pago.checked = p.pago; F.dataPag.value = p.dataPag || TODAY;
+  $('#ftitle').textContent = 'Confira e salve';
+  $('#fouvi').textContent = (falado ? '🎙️ ' : '⌨️ ') + '“' + texto.trim() + '”'; $('#fouvi').hidden = false;
+  syncForm();
+}
 
 /* ---------- fotos ---------- */
 async function reduzFoto(file) {
@@ -543,6 +589,10 @@ document.addEventListener('click', async ev => {
     case 'prev': S.mes = addM(S.mes, -1); render(); break;
     case 'next': S.mes = addM(S.mes, 1); render(); break;
     case 'novo': openForm(); break;
+    case 'voz': abrirVoz(); break;
+    case 'vmic': ouvir(); break;
+    case 'vusar': { const t = $('#vin').value.trim(); if (t) usarFrase(t, false); else vstat('Digite a frase, por exemplo: mercado 50 pessoal'); } break;
+    case 'vfechar': fecharVoz(); break;
     case 'fechar': closeForm(); break;
     case 'excluir': if (!S.delArm) { S.delArm = true; syncForm(); break; } { const e = S.edit, ids = [e.id]; if (F.grp.checked && e.grupo) S.items.filter(x => x.grupo === e.grupo && !x.pago && x.venc > e.venc).forEach(x => ids.push(x.id)); closeForm(); await delMany(ids); toast(ids.length > 1 ? `${ids.length} lançamentos excluídos` : 'Lançamento excluído'); } break;
     case 'scan': try { const c = await N.scan(); if (c) aplicaBoleto(c); } catch (e) { toast(e.message || 'Não foi possível abrir a câmera'); } break;
@@ -610,6 +660,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#s
 let ultimoVoltar = 0;
 function voltar(podeSair = true) {
   if (S.locked) { if (podeSair) N.exitApp(); return; }
+  if (!$('#svoz').hidden) { fecharVoz(); return; }
   if (!$('#sver').hidden) { $('#sver').hidden = true; return; }
   if (!$('#simp').hidden) { S.imp = null; $('#simp').hidden = true; return; }
   if (!$('#sheet').hidden) { if (!$('#wcod').hidden) { $('#wcod').hidden = true; return; } closeForm(); return; }

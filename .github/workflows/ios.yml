@@ -67,6 +67,8 @@ jobs:
           set_key NSCameraUsageDescription string "Para ler o código de barras de boletos e fotografar comprovantes."
           set_key NSPhotoLibraryUsageDescription string "Para anexar fotos de comprovantes aos lançamentos."
           set_key NSFaceIDUsageDescription string "Para proteger seus dados financeiros com Face ID."
+          set_key NSMicrophoneUsageDescription string "Para você lançar contas falando, sem digitar."
+          set_key NSSpeechRecognitionUsageDescription string "Para transformar o que você fala em lançamentos."
           set_key UIFileSharingEnabled bool true
           set_key LSSupportsOpeningDocumentsInPlace bool true
           set_key ITSAppUsesNonExemptEncryption bool false

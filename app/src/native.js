@@ -8,6 +8,7 @@ import { Share } from '@capacitor/share';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning';
 import { jsPDF } from 'jspdf';
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import * as web from './native-web.js';
 
 export const isNative = Capacitor.isNativePlatform();
@@ -99,6 +100,23 @@ export async function shareFile(name, data, mime, isB64) {
   try { await Share.share({ title: name, files: [r.uri] }); return true; }
   catch (e) { return !/cancel/i.test(String(e && e.message)); }
 }
+
+/* ---------- voz (reconhecimento do próprio celular) ---------- */
+export const voice = isNative ? {
+  async available() { try { return (await SpeechRecognition.available()).available; } catch (e) { return false; } },
+  async perm() {
+    let p = await SpeechRecognition.checkPermissions();
+    if (p.speechRecognition !== 'granted') p = await SpeechRecognition.requestPermissions();
+    return p.speechRecognition === 'granted';
+  },
+  async start(onPartial, onEnd) {
+    await SpeechRecognition.removeAllListeners().catch(() => {});
+    await SpeechRecognition.addListener('partialResults', d => { if (d && d.matches && d.matches[0]) onPartial(d.matches[0]); });
+    await SpeechRecognition.addListener('listeningState', d => { if (d && d.status === 'stopped') onEnd(); });
+    await SpeechRecognition.start({ language: 'pt-BR', maxResults: 1, partialResults: true, popup: false });
+  },
+  async stop() { try { await SpeechRecognition.stop(); } catch (e) {} await SpeechRecognition.removeAllListeners().catch(() => {}); }
+} : web.voice;
 
 export async function newPdf() { return new jsPDF({ unit: 'mm', format: 'a4' }); }
 

@@ -55,9 +55,11 @@ jobs:
         run: |
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
-          for p in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM CAMERA USE_BIOMETRIC; do
+          for p in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM CAMERA USE_BIOMETRIC RECORD_AUDIO; do
             grep -q "android.permission.$p" $M || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$p\" />\n</manifest>#" $M
           done
+          grep -q "android.speech.RecognitionService" $M || sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n</manifest>#' $M
+          grep -n "RECORD_AUDIO\|RecognitionService" $M
           sed -i -E "s/versionCode [0-9]+/versionCode ${BUILD_NUMBER}/; s/versionName \"[^\"]+\"/versionName \"1.0.${BUILD_NUMBER}\"/" android/app/build.gradle
           grep -nE "versionCode|versionName" android/app/build.gradle
 

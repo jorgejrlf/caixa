@@ -21,6 +21,20 @@ export const db = {
 export const lock = { async available() { return false; }, async auth() { return true; } };
 export const notify = { async perm() { return false; }, async reschedule() {} };
 export async function scan() { return null; }
+// navegador: Web Speech API quando existir (Chrome); senão, só a frase digitada
+let rec = null;
+export const voice = {
+  async available() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); },
+  async perm() { return true; },
+  async start(onPartial, onEnd) {
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    rec = new R(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
+    rec.onresult = ev => onPartial([...ev.results].map(r => r[0].transcript).join(' '));
+    rec.onend = () => onEnd(); rec.onerror = () => onEnd();
+    rec.start();
+  },
+  async stop() { try { rec && rec.stop(); } catch (e) {} }
+};
 export async function shareFile(name, data, mime, isB64) {
   const bytes = isB64 ? Uint8Array.from(atob(data), c => c.charCodeAt(0)) : data;
   const blob = new Blob([bytes], { type: mime });
