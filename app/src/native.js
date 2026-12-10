@@ -111,6 +111,14 @@ export const voice = isNative ? {
   },
   async start(onPartial, onEnd) {
     await SpeechRecognition.removeAllListeners().catch(() => {});
+    if (platform === 'android') {
+      // Android: janela de voz do sistema; encerra sozinha no silêncio e devolve a frase completa
+      const r = await SpeechRecognition.start({ language: 'pt-BR', maxResults: 1, partialResults: false, popup: true, prompt: 'Fale o lançamento' });
+      const t = (r && r.matches && r.matches[0]) || '';
+      if (t) onPartial(t);
+      onEnd(true);
+      return;
+    }
     await SpeechRecognition.addListener('partialResults', d => { if (d && d.matches && d.matches[0]) onPartial(d.matches[0]); });
     await SpeechRecognition.addListener('listeningState', d => { if (d && d.status === 'stopped') onEnd(); });
     await SpeechRecognition.start({ language: 'pt-BR', maxResults: 1, partialResults: true, popup: false });

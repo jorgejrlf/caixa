@@ -358,7 +358,11 @@ async function ouvir() {
       VZ.texto = t; $('#vtexto').textContent = '“' + t + '”';
       clearTimeout(VZ.t); VZ.t = setTimeout(terminar, 1800);   // 1,8 s de silêncio encerra
     }, () => { if (VZ.on) terminar(); });
-  } catch (e) { micOn(false); vstat('Não consegui usar o microfone: ' + (e.message || e)); }
+  } catch (e) {
+    VZ.fim = true; clearTimeout(VZ.t); clearTimeout(VZ.max); micOn(false);
+    const m = String((e && e.message) || e || '');
+    vstat(/cancel|no match|didn.t understand|7|nenhum/i.test(m) ? 'Não entendi. Toque no microfone e fale de novo.' : 'Não consegui usar o microfone: ' + m);
+  }
 }
 async function terminar() {
   if (VZ.fim) return; VZ.fim = true;
