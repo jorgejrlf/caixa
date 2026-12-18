@@ -55,6 +55,20 @@ export const db = isNative ? sqliteDb : web.db;
 /* ---------- Face ID ---------- */
 export const lock = isNative ? {
   async available() { try { const r = await BiometricAuth.checkBiometry(); return !!(r.isAvailable || r.deviceIsSecure); } catch (e) { return false; } },
+  // nome da biometria cadastrada no aparelho: Face ID, Touch ID, digital…
+  async tipo() {
+    try {
+      const r = await BiometricAuth.checkBiometry();
+      const ts = [r.biometryType, ...(r.biometryTypes || [])];
+      if (!r.isAvailable) return r.deviceIsSecure ? 'código do celular' : '';
+      if (ts.includes(2)) return 'Face ID';
+      if (ts.includes(1)) return 'Touch ID';
+      if (ts.includes(3)) return 'digital';
+      if (ts.includes(4)) return 'reconhecimento facial';
+      if (ts.includes(5)) return 'íris';
+      return 'biometria';
+    } catch (e) { return ''; }
+  },
   async auth(reason) {
     try {
       await BiometricAuth.authenticate({ reason, cancelTitle: 'Cancelar', allowDeviceCredential: true, iosFallbackTitle: 'Usar código', androidTitle: 'Fluxora', androidSubtitle: reason, androidConfirmationRequired: false });

@@ -31,15 +31,21 @@ const parseVal = s => { s = String(s).replace(/[^\d,.-]/g, ''); if (s.includes('
 const sum = (arr, f = e => e.valor) => arr.reduce((a, e) => a + f(e), 0);
 const FORMAS = ['Pix', 'Boleto', 'Cartão de crédito', 'Cartão de débito', 'Dinheiro', 'Transferência', 'Débito automático'];
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 const CLIP = '<svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>';
 const CFG0 = { saldoPF: 0, saldoPJ: 0, lock: false, avisos: true, avisoHora: 9, avisoDias: 1, regime: 'nenhum', meiValor: 0, botUrl: '', tgToken: '', tgOk: false, lastBkp: '' };
 const CONF = window.CAIXA_CONFIG || {};
 
-const S = { tab: 'inicio', conta: 'ALL', mes: mk(TODAY), st: 'todos', q: '', base: 'prev', items: [], cfg: { ...CFG0 }, ready: false, edit: null, ft: 'P', fc: 'PF', delArm: false, wipeArm: false, anexo: undefined, anexoPrev: null, imp: null, locked: false, pausedAt: 0, tgCode: '' };
+const S = { tab: 'inicio', conta: 'ALL', mes: mk(TODAY), st: 'todos', q: '', base: 'prev', items: [], cfg: { ...CFG0 }, ready: false, edit: null, ft: 'P', fc: 'PF', delArm: false, wipeArm: false, anexo: undefined, anexoPrev: null, imp: null, locked: false, pausedAt: 0, tgCode: '', bio: '' };
 try { const u = JSON.parse(localStorage.getItem('fin-ui') || '{}'); S.tab = u.tab || S.tab; S.conta = u.conta || S.conta; } catch (e) {}
 
 /* ---------- dados ---------- */
-let tt; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2800); }
+let tt, tAcao = null;
+function toast(t, acao, fn, ms) {
+  const el = $('#toast'); el.textContent = t; tAcao = null; el.classList.remove('act');
+  if (acao) { const b = document.createElement('button'); b.type = 'button'; b.textContent = acao; b.dataset.act = 'toastAcao'; el.append(' ', b); tAcao = fn; el.classList.add('act'); }
+  el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('on', 'act'); tAcao = null; }, ms || 2800);
+}
 async function putMany(arr) {
   try {
     await N.db.put(arr);
@@ -50,6 +56,21 @@ async function putMany(arr) {
 async function delMany(ids) {
   try { await N.db.del(ids); S.items = S.items.filter(x => !ids.includes(x.id)); render(); sched(); }
   catch (e) { toast('Não foi possível excluir: ' + (e.message || e)); }
+}
+/* exclusão com "Desfazer": some da tela na hora e só sai do banco depois de alguns segundos */
+let pend = null;
+async function commitDel() {
+  if (!pend) return; const p = pend; pend = null; clearTimeout(p.t);
+  try { await N.db.del(p.ids); sched(); } catch (e) { S.items.push(...p.itens); render(); toast('Não foi possível excluir: ' + (e.message || e)); }
+}
+async function excluir(ids) {
+  await commitDel();
+  const itens = S.items.filter(x => ids.includes(x.id)); if (!itens.length) return;
+  S.items = S.items.filter(x => !ids.includes(x.id)); render();
+  pend = { ids, itens, t: setTimeout(commitDel, 6000) };
+  toast(ids.length > 1 ? `${ids.length} lançamentos excluídos` : 'Lançamento excluído', 'Desfazer', () => {
+    if (!pend) return; clearTimeout(pend.t); S.items.push(...pend.itens); pend = null; render(); toast('Lançamento restaurado');
+  }, 6000);
 }
 async function saveCfg() { try { await N.db.setCfg(S.cfg); } catch (e) { toast('Não foi possível salvar os ajustes'); } render(); }
 const botUrl = () => (S.cfg.botUrl || CONF.botUrl || '').replace(/\/+$/, '');
@@ -152,7 +173,7 @@ const ro = new ResizeObserver(es => { for (const e of es) { const s = e.target; 
 const catBars = list => { const t = list.reduce((a, c) => a + c[1], 0), mx = list[0]?.[1] || 1; return `<ul class="bars">${list.slice(0, 8).map(([c, v]) => `<li><span>${esc(c)}</span><span class="num">${money(v)} <small style="color:var(--mut)">${pct(v / t)}</small></span><span class="t"><span style="width:${(v / mx * 100).toFixed(1)}%"></span></span></li>`).join('')}</ul>`; };
 function row(e) {
   const st = e.pago ? `${e.tipo === 'R' ? 'Recebido' : 'Pago'}${e.dataPag ? ' ' + dm(e.dataPag) : ''}` : late(e) ? `<span class="late">Vencido em ${dm(e.venc)}</span>` : `Vence ${dm(e.venc)}`;
-  return `<li class="it"><button class="chk ${e.pago ? 'on' : ''}" data-pay="${esc(e.id)}" aria-label="${e.pago ? 'Desmarcar' : 'Marcar como ' + (e.tipo === 'R' ? 'recebido' : 'pago')}">${CHECK}</button><button class="itb" data-ed="${esc(e.id)}"><b>${esc(e.desc)}${e.anexo ? CLIP : ''}</b><small><span class="tag">${e.conta === 'PJ' ? 'PJ' : 'PF'}</span>${esc(e.cat)} · ${st}</small></button><span class="v num ${e.tipo}">${e.tipo === 'R' ? '+' : '−'} ${money(e.valor)}</span></li>`;
+  return `<li class="it" data-id="${esc(e.id)}"><div class="itc"><button class="chk ${e.pago ? 'on' : ''}" data-pay="${esc(e.id)}" aria-label="${e.pago ? 'Desmarcar' : 'Marcar como ' + (e.tipo === 'R' ? 'recebido' : 'pago')}">${CHECK}</button><button class="itb" data-ed="${esc(e.id)}"><b>${esc(e.desc)}${e.anexo ? CLIP : ''}</b><small><span class="tag">${e.conta === 'PJ' ? 'PJ' : 'PF'}</span>${esc(e.cat)} · ${st}</small></button><span class="v num ${e.tipo}">${e.tipo === 'R' ? '+' : '−'} ${money(e.valor)}</span></div><button class="itdel" data-del="${esc(e.id)}" tabindex="-1">${TRASH}Excluir</button></li>`;
 }
 function emptyState() { return `<div class="empty"><h2>Nenhum lançamento ainda</h2><p class="note">Comece pelas contas fixas do mês (aluguel, DAS, fornecedores, salário, pró-labore) e informe os saldos atuais em Ajustes.</p><div class="btns" style="justify-content:center"><button class="btn hot" data-act="novo">Lançar o primeiro</button><button class="btn alt" data-act="exemplo">Ver com dados de exemplo</button></div></div>`; }
 function vInicio() {
@@ -230,7 +251,7 @@ function vAj() {
   <div class="btns"><button class="btn" data-act="saldos">Salvar saldos</button></div></section>
 
   <section class="card"><h2>Segurança</h2><p class="note">Pede Face ID, digital ou o código do celular para abrir o app.</p>
-  <label class="ck"><input type="checkbox" id="cLock" ${c.lock ? 'checked' : ''} ${N.isNative ? '' : 'disabled'}><span>Bloquear com biometria${N.isNative ? '' : ' (só no app instalado)'}</span></label></section>
+  <label class="ck"><input type="checkbox" id="cLock" ${c.lock ? 'checked' : ''} ${N.isNative ? '' : 'disabled'}><span>Bloquear com ${N.isNative ? (S.bio || 'biometria') : 'biometria (só no app instalado)'}</span></label>${N.isNative && !S.bio ? '<p class="note">Este celular não tem digital, rosto nem senha de tela cadastrados. Cadastre nas configurações do celular para usar o bloqueio.</p>' : ''}<p class="note">Pede de novo quando o app fica mais de 1 minuto em segundo plano.</p></section>
 
   <section class="card"><h2>Avisos de vencimento</h2><p class="note">Notificações no próprio celular, sem internet: na véspera e no dia do vencimento, e um lembrete de backup todo dia 1º.</p>
   <label class="ck"><input type="checkbox" id="cAv" ${c.avisos ? 'checked' : ''}><span>Avisar contas a pagar e a receber</span></label>
@@ -288,7 +309,7 @@ function syncForm() {
   $('#lpago').textContent = S.ft === 'R' ? 'Já foi recebido' : 'Já foi pago'; $('#wpag').hidden = !F.pago.checked;
   $('#wrep').hidden = !!S.edit; $('#wn').hidden = F.rep.value === 'nao'; $('#wgrp').hidden = !(S.edit && S.edit.grupo);
   $('#wbol').hidden = !!S.edit || S.ft === 'R'; $('#bscan').hidden = !N.isNative;
-  $('#bdel').hidden = !S.edit; $('#bdel').textContent = S.delArm ? 'Confirmar exclusão' : 'Excluir'; $('#bdel').className = 'btn ' + (S.delArm ? 'hot' : 'alt');
+  $('#bdel').hidden = !S.edit; $('#bdel').innerHTML = TRASH + 'Excluir lançamento'; $('#bdel').className = 'btn del';
 }
 async function openForm(e) {
   S.edit = e || null; S.delArm = false; S.ft = e ? e.tipo : 'P'; S.fc = e ? e.conta : (S.conta === 'ALL' ? 'PF' : S.conta); S.anexo = undefined; S.anexoPrev = null;
@@ -582,12 +603,17 @@ async function unlock() {
   if (r === true) { S.locked = false; S.pausedAt = 0; $('#lock').hidden = true; syncTg(); }
   else if (r && r.erro) toast('Biometria: ' + r.erro);
 }
+function setLockTxt() { const b = document.querySelector('#lock [data-act=unlock]'); if (b) b.textContent = S.bio && S.bio !== 'código do celular' ? 'Desbloquear com ' + S.bio : 'Desbloquear'; }
 function lockNow() { if (S.cfg.lock && N.isNative && !S.locked) { S.locked = true; $('#lock').hidden = false; unlock(); } }
 
 /* ---------- ações ---------- */
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('button,img[data-act]'); if (!t) return; const d = t.dataset;
-  if (d.conta) { S.conta = d.conta; render(); }
+  const t = ev.target.closest('button,img[data-act]');
+  if (Date.now() - swipeAt < 350) { ev.preventDefault(); return; }
+  if (!t || !t.closest('.it.sw')) fecharSwipe();
+  if (!t) return; const d = t.dataset;
+  if (d.del) { fecharSwipe(); await excluir([d.del]); }
+  else if (d.conta) { S.conta = d.conta; render(); }
   else if (d.tab) { S.tab = d.tab; S.wipeArm = false; render(); scrollTo(0, 0); }
   else if (d.st) { S.st = d.st; render(); }
   else if (d.base) { S.base = d.base; render(); }
@@ -605,7 +631,8 @@ document.addEventListener('click', async ev => {
     case 'vusar': { const t = $('#vin').value.trim(); if (t) usarFrase(t, false); else vstat('Digite a frase, por exemplo: mercado 50 pessoal'); } break;
     case 'vfechar': fecharVoz(); break;
     case 'fechar': closeForm(); break;
-    case 'excluir': if (!S.delArm) { S.delArm = true; syncForm(); break; } { const e = S.edit, ids = [e.id]; if (F.grp.checked && e.grupo) S.items.filter(x => x.grupo === e.grupo && !x.pago && x.venc > e.venc).forEach(x => ids.push(x.id)); closeForm(); await delMany(ids); toast(ids.length > 1 ? `${ids.length} lançamentos excluídos` : 'Lançamento excluído'); } break;
+    case 'excluir': { const e = S.edit, ids = [e.id]; if (F.grp.checked && e.grupo) S.items.filter(x => x.grupo === e.grupo && !x.pago && x.venc > e.venc).forEach(x => ids.push(x.id)); closeForm(); await excluir(ids); } break;
+    case 'toastAcao': { const f = tAcao; tAcao = null; $('#toast').classList.remove('on', 'act'); if (f) f(); } break;
     case 'scan': try { const c = await N.scan(); if (c) aplicaBoleto(c); } catch (e) { toast(e.message || 'Não foi possível abrir a câmera'); } break;
     case 'digcod': $('#wcod').hidden = false; $('#fcod').focus(); break;
     case 'usacod': aplicaBoleto($('#fcod').value); break;
@@ -658,7 +685,7 @@ document.addEventListener('change', async e => {
   else if (id === 'ffoto' && e.target.files[0]) { try { S.anexo = await reduzFoto(e.target.files[0]); renderAnexo(); } catch (er) { toast('Não foi possível ler a imagem'); } e.target.value = ''; }
   else if (id === 'cLock') {
     if (e.target.checked) { if (!(await N.lock.available())) { toast('Ative a biometria ou um código de bloqueio no celular primeiro'); e.target.checked = false; return; } S.authing = true; const ok = await N.lock.auth('Confirmar o bloqueio'); setTimeout(() => { S.authing = false; }, 2000); if (ok !== true) { if (ok && ok.erro) toast('Biometria: ' + ok.erro); e.target.checked = false; return; } }
-    S.cfg.lock = e.target.checked; await saveCfg(); toast(S.cfg.lock ? 'Bloqueio ativado' : 'Bloqueio desativado');
+    S.cfg.lock = e.target.checked; S.cfg.lockDef = true; await saveCfg(); toast(S.cfg.lock ? 'Bloqueio ativado' : 'Bloqueio desativado');
   }
   else if (id === 'cAv') { if (e.target.checked && N.isNative && !(await N.notify.perm())) { toast('Permita as notificações nos ajustes do celular'); e.target.checked = false; } S.cfg.avisos = e.target.checked; await saveCfg(); sched(); }
   else if (id === 'cAvH' || id === 'cAvD') { S.cfg.avisoHora = +$('#cAvH').value; S.cfg.avisoDias = +$('#cAvD').value; await saveCfg(); sched(); }
@@ -692,8 +719,33 @@ N.onBack(() => voltar(true));
 }
 window.__voltar = voltar;
 
+/* ---------- arrastar o lançamento para a esquerda: botão Excluir ---------- */
+let swipeAt = 0;
+function fecharSwipe(menos) { document.querySelectorAll('.it.sw').forEach(li => { if (li !== menos) { li.classList.remove('sw'); li.querySelector('.itc').style.transform = ''; } }); }
+(() => {
+  let li = null, x0 = 0, y0 = 0, dx = 0, modo = '', aberto = false;
+  document.addEventListener('touchstart', e => {
+    const l = e.target.closest('.it'); if (!l || e.target.closest('.itdel')) { li = null; return; }
+    const t = e.touches[0]; if (t.clientX < 28) { li = null; return; }      // borda esquerda é o "voltar" do iPhone
+    li = l; x0 = t.clientX; y0 = t.clientY; dx = 0; modo = ''; aberto = l.classList.contains('sw');
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!li) return; const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if (!modo) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; modo = Math.abs(mx) > Math.abs(my) ? 'h' : 'v'; if (modo === 'h') fecharSwipe(li); }
+    if (modo !== 'h') return;
+    dx = Math.max(-110, Math.min(0, mx + (aberto ? -96 : 0)));
+    const c = li.querySelector('.itc'); c.style.transition = 'none'; c.style.transform = `translateX(${dx}px)`; li.classList.add('sw');
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!li || modo !== 'h') { li = null; return; }
+    const c = li.querySelector('.itc'); c.style.transition = '';
+    if (dx < -44) { c.style.transform = 'translateX(-96px)'; li.classList.add('sw'); } else { c.style.transform = ''; li.classList.remove('sw'); }
+    swipeAt = Date.now(); li = null;
+  }, { passive: true });
+})();
+
 /* ---------- início ---------- */
-N.onPause(() => { if (!S.authing && !S.locked) S.pausedAt = Date.now(); });
+N.onPause(() => { commitDel(); if (!S.authing && !S.locked) S.pausedAt = Date.now(); });
 N.onResume(() => {
   if (S.authing) return;                     // volta da janela de biometria: não é uma reabertura do app
   TODAY = ymd(new Date());
@@ -711,6 +763,12 @@ N.onResume(() => {
     S.items = (await N.db.all()).map(clean).filter(Boolean);
   } catch (e) { toast('Erro ao abrir o banco de dados: ' + (e.message || e)); }
   S.ready = true;
+  if (N.isNative) {
+    S.bio = await N.lock.tipo();
+    // primeira abertura desta versão: liga o bloqueio sozinho se o celular tiver biometria ou senha
+    if (!S.cfg.lockDef && S.bio) { S.cfg.lock = true; S.cfg.lockDef = true; await saveCfg(); setTimeout(() => toast(`Bloqueio com ${S.bio} ativado. Dá para desligar em Ajustes.`, null, null, 5000), 1500); }
+  }
+  setLockTxt();
   if (S.cfg.lock) lockNow();
   render();
   if (S.cfg.avisos && N.isNative) { await N.notify.perm().catch(() => false); }

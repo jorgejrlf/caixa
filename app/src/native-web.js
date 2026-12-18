@@ -18,7 +18,7 @@ export const db = {
   async delAnexo(id) { delete mem.anexo[id]; save(); },
   async wipe() { mem = { lanc: {}, cfg: mem.cfg, anexo: {} }; save(); }
 };
-export const lock = { async available() { return false; }, async auth() { return true; } };
+export const lock = { async available() { return false; }, async tipo() { return ''; }, async auth() { return true; } };
 export const notify = { async perm() { return false; }, async reschedule() {} };
 export async function scan() { return null; }
 // navegador: Web Speech API quando existir (Chrome); senão, só a frase digitada
